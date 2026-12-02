@@ -23,3 +23,4 @@
 | ri| 00121000000 | |
 | Nagano| a250867k-ops | |
 | Asada  | hiroya106   | |
+| Arakida | hirokun06 | |
