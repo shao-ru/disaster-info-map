@@ -282,3 +282,40 @@ function updateOnline() {
 window.addEventListener("online", updateOnline);
 window.addEventListener("offline", updateOnline);
 updateOnline();
+
+// =========================================================
+// 検索パネルの開閉（PC・スマホ対応）
+// =========================================================
+(() => {
+  const panel = document.getElementById('panel');
+  const toggleBtn = document.getElementById('panel-toggle');
+  const toggleLabel = toggleBtn?.querySelector('.toggle-label');
+  if (!panel || !toggleBtn || !toggleLabel) return;
+
+  const isMobile = () => window.innerWidth < 800;
+
+  function updateToggleLabel() {
+    const collapsed = panel.classList.contains('is-collapsed');
+    toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+
+    if (isMobile()) {
+      toggleLabel.textContent = collapsed ? '検索・地図に重ねる情報 ▲' : '地図を見る ▼';
+    } else {
+      toggleLabel.textContent = collapsed ? '▶' : '◀';
+    }
+  }
+
+  toggleBtn.addEventListener('click', () => {
+    panel.classList.toggle('is-collapsed');
+    updateToggleLabel();
+
+    // アニメーション完了後にウィンドウのリサイズイベントを発火させてMapLibreの地図を綺麗に広げる
+    setTimeout(() => {
+      window.dispatchEvent(new Event('resize'));
+    }, 300);
+  });
+
+  // 画面幅を変えたとき（PC⇔スマホ切り替えデモ時）にもラベルを合わせる
+  window.addEventListener('resize', updateToggleLabel);
+  updateToggleLabel();
+})();

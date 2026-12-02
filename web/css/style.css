@@ -211,3 +211,131 @@ body {
 .wx-msg-ng { color: var(--warn-ink); background: var(--warn-bg); padding: 4px 8px; border-radius: 4px; }
 .wx-chart { position: relative; height: min(46vh, 320px); }
 .wx-summary { font-size: 13px; margin: 6px 0 0; }
+
+/* =========================================================
+   パネルの折りたたみ（PC：左収納 / スマホ：下ボトムシート）
+   ========================================================= */
+.layout {
+  position: relative;
+  overflow: hidden;
+}
+
+.panel-toggle {
+  font: inherit;
+  cursor: pointer;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* ▼ スマホ画面（幅799px以下）：画面下から引き出すボトムシート ▼ */
+@media (max-width: 799px) {
+  #map {
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+
+  .panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    max-height: 75vh;
+    padding: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.14);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.28s ease;
+  }
+
+  /* 閉じた状態：上のツマミ（48px）だけ残して下に隠す */
+  .panel.is-collapsed {
+    transform: translateY(calc(100% - 48px));
+  }
+
+  .panel-toggle {
+    flex: none;
+    height: 48px;
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 16px 16px 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: #f8f9fa;
+  }
+
+  .toggle-bar {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: #c4cbd1;
+  }
+
+  .toggle-label {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .panel-body {
+    overflow-y: auto;
+    padding: 10px 14px calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ▼ PC画面（幅800px以上）：左側にスライド収納 ▼ */
+@media (min-width: 800px) {
+  .panel {
+    position: relative;
+    overflow: visible; /* 右にはみ出すタブを見せるため */
+    padding: 0;
+    transition: margin-left 0.28s ease;
+    z-index: 10;
+  }
+
+  /* 閉じた状態：左に360px分スライドして隠す */
+  .panel.is-collapsed {
+    margin-left: -360px;
+  }
+
+  .panel-body {
+    height: 100%;
+    overflow-y: auto;
+    padding: 10px 14px 16px;
+  }
+
+  /* パネルの右外側にくっつく開閉タブ */
+  .panel-toggle {
+    position: absolute;
+    top: 12px;
+    right: -30px;
+    width: 30px;
+    height: 52px;
+    border: 1px solid var(--line);
+    border-left: 0;
+    border-radius: 0 8px 8px 0;
+    box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .panel-toggle:hover {
+    background: #f0f4f8;
+  }
+
+  .toggle-bar {
+    display: none;
+  }
+
+  .toggle-label {
+    font-size: 13px;
+    font-weight: bold;
+  }
+}
