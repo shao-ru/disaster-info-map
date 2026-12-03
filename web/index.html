@@ -25,7 +25,12 @@
   <main class="layout">
     <div id="map" aria-label="避難所の地図"></div>
 
-    <section class="panel" aria-label="避難所の検索">
+    <section id="panel" class="panel" aria-label="避難所の検索">
+   <button id="panel-toggle" class="panel-toggle" type="button" aria-expanded="true" aria-label="検索パネルを開閉">
+     <span class="toggle-bar"></span>
+     <span class="toggle-label">パネルを閉じる</span>
+   </button>
+   <div class="panel-body">
       <div class="picker">
         <div class="row">
           <label>県 <select id="pref"></select></label>
@@ -75,6 +80,7 @@
       </p>
       <div class="panel-foot">
         <button id="contributors-btn" type="button">参加者</button>
+      </div>
       </div>
     </section>
   </main>
