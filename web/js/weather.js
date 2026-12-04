@@ -2,7 +2,7 @@
 //
 // 使うデータ
 //   観測所の一覧     data/static/weather/stations.geojson     code/weather.py stations で作る
-//   過去の記録（日） data/static/weather/daily/<地点コード>.csv  code/weather.py history で作る
+//   過去の記録（日） data/static/weather/daily/<地点コード>/<年-月>.csv  code/weather.py history で作る
 //   リアルタイム     気象庁ホームページのアメダスの JSON（10 分ごとに更新。ブラウザーから直接読む）
 //                    ※公式 API ではないので、形が変わったり読めなくなったりすることがある
 //
@@ -362,19 +362,33 @@ async function loadRecent(code, latest) {
 }
 
 // 過去の記録（CSV）
+// ファイルは 1 地点・1 か月ごと（daily/<地点コード>/<年-月>.csv）。どの月があるかは meta.json に書いてある
+let dailyMeta = null;
 async function loadHistory(code) {
-  let text;
+  const none = { error: "この観測所の過去の記録は、まだありません（code/weather.py history で作ります）。" };
+  let texts;
   try {
-    const res = await fetch(`${CONFIG.weather.dailyDir}${code}.csv`);
-    if (!res.ok) throw new Error(res.status);
-    text = await res.text();
+    dailyMeta ??= getJson(`${CONFIG.weather.dailyDir}meta.json`);
+    const months = (await dailyMeta).months?.[code] ?? [];
+    if (!months.length) return none;
+    texts = await Promise.all(months.map(async (m) => {
+      const res = await fetch(`${CONFIG.weather.dailyDir}${code}/${m}.csv`);
+      if (!res.ok) throw new Error(res.status);
+      return res.text();
+    }));
   } catch {
-    return { error: "この観測所の過去の記録は、まだありません（code/weather.py history で作ります）。" };
+    dailyMeta = null;   // 次に開いたときに、もう一度読み込む
+    return { error: "過去の記録を読み込めませんでした。しばらくしてから開き直してください。" };
   }
-  const [header, ...lines] = text.trim().split(/\r?\n/);
-  const cols = header.split(",");
-  const rows = lines.map((line) => Object.fromEntries(line.split(",").map((v, i) => [cols[i], v])));
-  if (!rows.length) return { error: "この観測所の過去の記録は、まだありません。" };
+  let cols = [];
+  const rows = [];
+  for (const text of texts) {
+    const [header, ...lines] = text.trim().split(/\r?\n/);
+    cols = header.split(",");
+    for (const line of lines) rows.push(Object.fromEntries(line.split(",").map((v, i) => [cols[i], v])));
+  }
+  if (!rows.length) return none;
+  rows.sort((a, b) => (a.date < b.date ? -1 : 1));
   return { rows, cols };
 }
 

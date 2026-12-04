@@ -1,0 +1,4 @@
+date,precip,precip_max1h,temp_avg,temp_max,temp_min,sun,snowfall,snow_depth,wind_avg,humidity
+2026-12-01,0,0,8.7,20.8,-0.3,9.4,0,0,1.2,76
+2026-12-02,0.0,0.0,10.9,17.9,3.9,4.6,0,0,1.1,80
+2026-12-03,0.0,0.0,11.7,16.1,7.7,1.2,0,0,1.0,87
