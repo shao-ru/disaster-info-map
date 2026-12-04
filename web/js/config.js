@@ -40,6 +40,12 @@ export const CONFIG = {
     visible: true,
   },
 
+  // 気象警報・注意報の記録（code/jma_warnings.py が毎日作る。埼玉県・千葉県）
+  warnings: {
+    metaUrl: "../data/static/warnings/meta.json",
+    dir: "../data/static/warnings/",
+  },
+
   // 最初に選ばれている地域
   defaultPref: "千葉県",
   defaultCity: "柏市",
