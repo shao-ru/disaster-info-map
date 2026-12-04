@@ -41,8 +41,11 @@
 // =====================================================================
 
 export function isOk(value, options) {
-  // ---- 仮の実装：何でも「合う」にする（ここを書き換える） ----
-  return true;
+  if (value === "可") return true;
+  if (value === "不可") return false;
+  if (value === "条件付き") return Boolean(options.conditional);
+  if (value === null || value === undefined) return Boolean(options.unknown);
+  return false;
 }
 
 // =====================================================================
@@ -70,6 +73,13 @@ export function isOk(value, options) {
 // =====================================================================
 
 export function matchesConditions(attrs, conditions) {
-  // ---- 仮の実装：どの避難所も「合う」にする（ここを書き換える） ----
-  return true;
+  const access = attrs.access ?? null;
+  if (access === "不可") return false;
+  if (access === "条件付き") {
+    if (!conditions.restricted) return false;
+  } else if (!isOk(access, conditions)) {
+    return false;
+  }
+  const ok = (key) => isOk(attrs[key] ?? null, conditions);
+  return conditions.hazards.every(ok) && conditions.people.every(ok);
 }

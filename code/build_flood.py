@@ -73,7 +73,7 @@ LEGEND = [
     {"rank": 5, "label": "10〜20 m", "color": "#F285C9"},
     {"rank": 6, "label": "20 m 以上", "color": "#DC7ADC"},
 ]
-DEFAULT_CITIES = ["千葉県柏市", "千葉県流山市", "千葉県我孫子市", "千葉県松戸市", "千葉県野田市"]
+DEFAULT_CITIES = ["千葉県柏市", "千葉県流山市", "千葉県我孫子市", "千葉県松戸市", "千葉県野田市", "埼玉県吉川市"]
 
 TILE = 256
 EARTH = 6378137.0
@@ -168,7 +168,7 @@ def palette_image(block):
 def main():
     ap = argparse.ArgumentParser(description="洪水浸水想定区域のタイルを作る")
     ap.add_argument("--scale", choices=SCALES, default="max", help="max＝想定最大規模（既定）、plan＝計画規模")
-    ap.add_argument("--city", action="append", help="対象の市区町村（例：千葉県柏市）。何度でも指定可。既定は柏市と周辺 4 市")
+    ap.add_argument("--city", action="append", help="対象の市区町村（例：千葉県柏市）。何度でも指定可。既定は柏市と周辺 4 市、埼玉県吉川市")
     ap.add_argument("--margin", type=float, default=3, help="市区町村の範囲の周りの余白（km、既定 3）")
     ap.add_argument("--minzoom", type=int, default=9)
     ap.add_argument("--maxzoom", type=int, default=14, help="最大ズーム（既定 14 ≒ 1 画素 8 m。15 で約 4 m、データ量は約 3 倍）")
