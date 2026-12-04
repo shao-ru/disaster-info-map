@@ -1,7 +1,7 @@
 // main.js - 地図の表示と全体の流れ（教員が用意）
 //
 // 全体の流れ
-//   ① 画面で選ぶ ………… 県・市区町村＋周辺 ○ km、または 現在地＋半径 ○ km
+//   ① 画面で選ぶ ………… 県・市区町村＋周辺 ○ km、現在地＋半径 ○ km、地名・住所＋半径 ○ km のどれか
 //   ② 地域を決める ……… 課題 1  getRegion()        （js/student/region.js）
 //   ③ 範囲を作る ………… 市区町村の範囲を広げる（バッファー）／現在地の円（geo.js）
 //   ④ 県を調べる ………… 課題 2  findPrefectures()  （js/student/search.js）
@@ -27,6 +27,7 @@ import { setupContributors } from "./contributors.js";
 import { setupFlood } from "./flood.js";
 import { setupWeather } from "./weather.js";
 import { setupDisaster, showDisaster } from "./disaster.js";
+import { setupLocation, searchPlaces } from "./locate.js";
 
 const state = {
   regions: null,
@@ -34,6 +35,7 @@ const state = {
   conditions: { ...CONFIG.defaultConditions },  // 画面の「条件」
   origin: { ...CONFIG.defaultOrigin },  // 距離の基準
   gps: null,                            // 現在地 {lng, lat}
+  target: null,                         // 災害情報の対象：{ region } または { point, label }
 };
 const EMPTY = { type: "FeatureCollection", features: [] };
 const $ = (id) => document.getElementById(id);
@@ -66,13 +68,19 @@ const geolocate = new maplibregl.GeolocateControl({
   showAccuracyCircle: true,
 });
 map.addControl(geolocate, "top-right");
-geolocate.on("geolocate", (e) => {
-  state.gps = { lng: e.coords.longitude, lat: e.coords.latitude };
-  state.origin = { ...state.gps, label: "現在地" };
-  $("near-btn").disabled = false;
-  updateList();
+// 現在地（◎・地図のクリック）。しくみは js/locate.js
+const mode = () => document.querySelector('input[name="mode"]:checked').value;
+const here = setupLocation(map, geolocate, {
+  stateEl: $("gps-state"),
+  isActive: () => mode() === "gps",
+  onChange: (p) => {
+    state.gps = p;
+    state.origin = { ...p, label: p.manual ? "指定した地点" : "現在地" };
+    if (p.manual) runNear();          // 地図をクリックして指定したら、すぐその周辺を表示
+    else if (state.features.length) updateList();
+  },
+  onError: (msg) => setStatus(msg, "warn"),
 });
-geolocate.on("error", () => setStatus("現在地を取得できませんでした。位置情報の許可を確認してください。", "warn"));
 
 let popup = null;
 let openPhotoDialog = null;
@@ -154,22 +162,47 @@ function setupPicker() {
   citySel.value = CONFIG.defaultCity;
   prefSel.addEventListener("change", fillCities);
 
-  for (const km of CONFIG.cityBufferOptions) {
-    $("city-buffer").append(new Option(km ? `＋周辺 ${km} km` : "市区町村の中だけ", km));
-  }
-  $("city-buffer").value = String(CONFIG.defaultCityBuffer);
-  for (const km of CONFIG.gpsRadiusOptions) $("gps-radius").append(new Option(`半径 ${km} km`, km));
-  $("gps-radius").value = String(CONFIG.defaultGpsRadius);
+  // 3 つの選び方：どれかの欄をさわったら、その行のラジオボタンを選ぶ
+  const radios = [...document.querySelectorAll('input[name="mode"]')];
+  const pick = (value) => {
+    radios.find((r) => r.value === value).checked = true;
+    fillRadius();
+  };
+  prefSel.addEventListener("focus", () => pick("city"));
+  citySel.addEventListener("focus", () => pick("city"));
+  $("keyword").addEventListener("focus", () => pick("keyword"));
+  $("keyword").addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
+  for (const r of radios) r.addEventListener("change", fillRadius);
+  fillRadius();
+  $("show-btn").addEventListener("click", run);
+}
 
-  $("city-btn").addEventListener("click", runCity);
-  $("near-btn").addEventListener("click", runNear);
+// 範囲の選択肢：市区町村は「＋周辺 ○ km」、現在地・地名は「半径 ○ km」。選んでいた km はなるべく引き継ぐ
+function fillRadius() {
+  const sel = $("radius");
+  const before = Number(sel.value || CONFIG.defaultCityBuffer);
+  const city = mode() === "city";
+  const list = city ? CONFIG.cityBufferOptions : CONFIG.gpsRadiusOptions;
+  sel.replaceChildren(...list.map((km) => new Option(city ? (km ? `＋周辺 ${km} km` : "市区町村の中だけ") : `半径 ${km} km`, km)));
+  sel.value = String(list.includes(before) ? before : city ? CONFIG.defaultCityBuffer : CONFIG.defaultGpsRadius);
+  $("kw-results").hidden = true;
+  here.showPin(mode() === "gps");
+  if (mode() !== "keyword") placeMarker?.remove();
+}
+
+// 「表示」：選んでいる方法で探す
+async function run() {
+  setStatus("");
+  if (mode() === "city") await runCity();
+  else if (mode() === "gps") await runNear();
+  else await runKeyword();
 }
 
 // ---------------------------------------------------------------- ②③ 県・市区町村で探す
 async function runCity() {
   const prefName = $("pref").value;
   const cityName = $("city").value;
-  const km = Number($("city-buffer").value);
+  const km = Number($("radius").value);
 
   const region = getRegion(prefName, cityName, state.regions);            // ② 課題 1
   if (!region) {
@@ -182,6 +215,7 @@ async function runCity() {
 
   const boundary = await loadBoundary(region);
   const area = bufferArea(boundary, km);                                   // ③
+  state.target = { region };
   if (!state.gps) state.origin = { lng: region.center[0], lat: region.center[1], label: `${region.name}の中心` };
   const title = km ? `${region.fullName}＋周辺 ${km} km` : `${region.fullName}`;
   await search(area, title, boundary);
@@ -189,14 +223,65 @@ async function runCity() {
 
 // ---------------------------------------------------------------- ③ 現在地の周辺で探す
 async function runNear() {
-  if (!state.gps) {
-    setStatus("先に地図右上の現在地ボタン（◎）を押してください。", "warn");
+  let p;
+  try {
+    p = await here.request();     // まだ取っていなければ、ここで位置情報を取りにいく
+  } catch (err) {
+    setStatus(err.message, "warn");
     return;
   }
-  const km = Number($("gps-radius").value);
-  const area = circleArea(state.gps, km);                                  // ③
-  state.origin = { ...state.gps, label: "現在地" };
-  await search(area, `現在地から半径 ${km} km`, null);
+  const km = Number($("radius").value);
+  const area = circleArea(p, km);                                          // ③
+  const label = p.manual ? "指定した地点" : "現在地";
+  state.origin = { ...p, label };
+  state.target = { point: p, label };
+  await search(area, `${label}から半径 ${km} km`, null);
+}
+
+// ---------------------------------------------------------------- ③ 地名・住所で探す
+let placeMarker = null;   // 選んだ地名の位置（青いピン）
+async function runKeyword() {
+  const q = $("keyword").value.trim();
+  const box = $("kw-results");
+  if (!q) {
+    setStatus("地名・住所・施設名を入れてください（例：吉川駅、柏市柏 1 丁目）", "warn");
+    return;
+  }
+  let places;
+  try {
+    const c = map.getCenter();
+    places = await searchPlaces(q, state.regions, { lng: c.lng, lat: c.lat });   // locate.js
+  } catch (err) {
+    setStatus(err.message, "warn");
+    return;
+  }
+  if (!places.length) {
+    setStatus(`「${q}」は見つかりませんでした。別の言い方（駅名・町名など）で試してください。`, "warn");
+    return;
+  }
+  const go = (pl) => {
+    box.hidden = true;
+    placeMarker ??= new maplibregl.Marker({ color: "#1f6fd1" });
+    placeMarker.setLngLat([pl.lng, pl.lat]).addTo(map);
+    const km = Number($("radius").value);
+    state.origin = { lng: pl.lng, lat: pl.lat, label: pl.title };
+    state.target = { point: pl, label: pl.title };
+    search(circleArea(pl, km), `${pl.title}から半径 ${km} km`, null);
+  };
+  if (places.length === 1) return go(places[0]);
+  // 候補が複数：近い順に 10 件まで出して選んでもらう
+  box.replaceChildren(...places.slice(0, 10).map((pl) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = `<span></span><small class="muted"></small>`;
+    b.firstChild.textContent = pl.title;
+    b.lastChild.textContent = pl.where && !pl.title.startsWith(pl.where) ? pl.where : "";
+    b.addEventListener("click", () => go(pl));
+    li.append(b);
+    return li;
+  }));
+  box.hidden = false;
 }
 
 // ---------------------------------------------------------------- ④⑤ 避難所を探す
@@ -239,7 +324,7 @@ function showResult(title, shelters, area, boundary) {
   const [x0, y0, x1, y1] = bboxOf(area);
   map.fitBounds([[x0, y0], [x1, y1]], { padding: 30, maxZoom: 15, duration: 800 });
   applyConditions();
-  showDisaster(area, state.regions, title);   // 右の「災害情報」パネル
+  showDisaster(state.target, state.regions);   // 右の「災害情報」パネル（選んだ市区町村 1 つ）
 }
 
 // ---------------------------------------------------------------- ⑦ 条件で色分け・一覧

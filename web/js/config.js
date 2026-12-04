@@ -53,8 +53,8 @@ export const CONFIG = {
   // 「市区町村＋周辺」の距離（km）。0 は市区町村の範囲だけ
   cityBufferOptions: [0, 5, 10, 20],
   defaultCityBuffer: 5,
-  // 「現在地から半径」の距離（km）
-  gpsRadiusOptions: [5, 10, 20],
+  // 「現在地から半径」「地名・住所から半径」の距離（km）
+  gpsRadiusOptions: [1, 3, 5, 10, 20],
   defaultGpsRadius: 5,
 
   // 一覧に表示する件数
