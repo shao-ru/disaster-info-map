@@ -35,6 +35,7 @@ const state = {
   conditions: { ...CONFIG.defaultConditions },  // 画面の「条件」
   origin: { ...CONFIG.defaultOrigin },  // 距離の基準
   gps: null,                            // 現在地 {lng, lat}
+  target: null,                         // 災害情報の対象：{ region } または { point, label }
 };
 const EMPTY = { type: "FeatureCollection", features: [] };
 const $ = (id) => document.getElementById(id);
@@ -214,6 +215,7 @@ async function runCity() {
 
   const boundary = await loadBoundary(region);
   const area = bufferArea(boundary, km);                                   // ③
+  state.target = { region };
   if (!state.gps) state.origin = { lng: region.center[0], lat: region.center[1], label: `${region.name}の中心` };
   const title = km ? `${region.fullName}＋周辺 ${km} km` : `${region.fullName}`;
   await search(area, title, boundary);
@@ -232,6 +234,7 @@ async function runNear() {
   const area = circleArea(p, km);                                          // ③
   const label = p.manual ? "指定した地点" : "現在地";
   state.origin = { ...p, label };
+  state.target = { point: p, label };
   await search(area, `${label}から半径 ${km} km`, null);
 }
 
@@ -262,6 +265,7 @@ async function runKeyword() {
     placeMarker.setLngLat([pl.lng, pl.lat]).addTo(map);
     const km = Number($("radius").value);
     state.origin = { lng: pl.lng, lat: pl.lat, label: pl.title };
+    state.target = { point: pl, label: pl.title };
     search(circleArea(pl, km), `${pl.title}から半径 ${km} km`, null);
   };
   if (places.length === 1) return go(places[0]);
@@ -320,7 +324,7 @@ function showResult(title, shelters, area, boundary) {
   const [x0, y0, x1, y1] = bboxOf(area);
   map.fitBounds([[x0, y0], [x1, y1]], { padding: 30, maxZoom: 15, duration: 800 });
   applyConditions();
-  showDisaster(area, state.regions, title);   // 右の「災害情報」パネル
+  showDisaster(state.target, state.regions);   // 右の「災害情報」パネル（選んだ市区町村 1 つ）
 }
 
 // ---------------------------------------------------------------- ⑦ 条件で色分け・一覧

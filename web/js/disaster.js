@@ -1,12 +1,12 @@
 // disaster.js - 右側の「災害情報」パネル（教員が用意）
-//   地域を選んで「表示」を押すと開き、その範囲にかかる市区町村の災害情報を新しい順に並べる。
+//   地域を選んで「表示」を押すと開き、選んだ市区町村 1 つの災害情報を新しい順に並べる。
+//   現在地・地名で探したときは、その地点がある市区町村（境界の多角形で判定）を対象にする。
 //   いまの中身：気象警報・注意報の記録（埼玉県・千葉県）
 //     data/static/warnings/<年-月>.jsonl と meta.json  … code/jma_warnings.py が毎日作る（GitHub Actions）
-//   上の絞り込み（期間・種類・状態・市区町村）を変えると、一覧を作り直す。
+//   上の絞り込み（期間・種類・状態）を変えると、一覧を作り直す。
 
 import { CONFIG } from "./config.js";
 import { loadJSON } from "./data.js";
-import { bboxOf, bboxesOverlap } from "./geo.js";
 
 const $ = (id) => document.getElementById(id);
 const PERIODS = [[1, "直近 24 時間"], [7, "直近 7 日"], [30, "直近 30 日"], [0, "すべて"]];
@@ -15,7 +15,7 @@ const LEVELS = [["special", "特別警報"], ["warning", "警報"], ["advisory",
 const levelOf = (name) => (name.includes("特別警報") ? "special" : name.includes("警報") ? "warning" : "advisory");
 
 const state = {
-  cities: [],      // 範囲にかかる市区町村 [{ code, jma, name, fullName }]
+  cities: [],      // 対象の市区町村（1 つ、見つからなければ空）[{ code, jma, name, fullName, pref }]
   records: null,   // 読み込んだ電文の記録（すべての月）
   meta: null,
 };
@@ -30,7 +30,6 @@ export function setupDisaster(map) {
     period: $("dz-period"),
     levels: $("dz-levels"),
     changes: $("dz-changes"),
-    city: $("dz-city"),
   };
   for (const [days, label] of PERIODS) filters.period.append(new Option(label, days));
   filters.period.value = "7";
@@ -47,7 +46,7 @@ export function setupDisaster(map) {
     });
     filters.levels.append(b);
   }
-  for (const el of [filters.period, filters.changes, filters.city]) el.addEventListener("change", render);
+  for (const el of [filters.period, filters.changes]) el.addEventListener("change", render);
   $("disaster-close").addEventListener("click", () => toggle(false));
   $("disaster-open").addEventListener("click", () => toggle(true));
 }
@@ -59,38 +58,34 @@ function toggle(open) {
 }
 
 // 地域を選んで「表示」したときに main.js から呼ぶ
-//   area：検索した範囲（多角形）、regions：regions.json、title：パネルに出す地域名
-export async function showDisaster(area, regions, title) {
+//   target：{ region }（市区町村で探したとき）または { point: {lng, lat}, label }（現在地・地名で探したとき）
+//   regions：regions.json
+export async function showDisaster(target, regions) {
   toggle(true);
-  $("disaster-area").textContent = title;
+  $("disaster-area").textContent = "";
   body.innerHTML = '<p class="muted">読み込み中…</p>';
   try {
     await loadRecords();   // 先に meta.json を読む（気象庁の市町村コードを決めるのに使う）
-    state.cities = await citiesInArea(area, regions);
+    const city = target.region ?? (await cityAt(target.point, regions));
+    state.cities = city ? [{ ...city, jma: jmaCode(city.code) }] : [];
+    $("disaster-area").textContent = !city ? `${target.label}（市区町村が分かりません）`
+      : target.region || target.label === city.fullName ? city.fullName : `${city.fullName}（${target.label}）`;
   } catch (err) {
     body.innerHTML = "";
     body.append(note(`災害情報を読み込めませんでした（${err.message}）。`));
     return;
   }
-  const sel = filters.city;
-  sel.replaceChildren(new Option("すべての市区町村", ""));
-  for (const c of state.cities) sel.append(new Option(c.fullName, c.jma));
   render();
 }
 
-// 範囲にかかる市区町村：まず四角（bbox）で候補をしぼり、境界の多角形が範囲と重なるかを調べる
-async function citiesInArea(area, regions) {
-  const box = bboxOf(area);
-  const cands = regions.cities.filter((c) => bboxesOverlap(c.bbox, box));
+// 地点がある市区町村：四角（bbox）で候補をしぼり、境界の多角形の中にあるかを調べる
+async function cityAt(point, regions) {
+  const pt = [point.lng, point.lat];
+  const cands = regions.cities.filter((c) => c.bbox[0] <= pt[0] && pt[0] <= c.bbox[2] && c.bbox[1] <= pt[1] && pt[1] <= c.bbox[3]);
   const prefs = [...new Set(cands.map((c) => c.prefCode))];
   const feats = (await Promise.all(prefs.map((p) => loadJSON(CONFIG.boundariesUrl(p))))).flatMap((g) => g.features);
   const byCode = new Map(feats.map((f) => [f.properties.code, f]));
-  return cands
-    .filter((c) => {
-      const f = byCode.get(c.code);
-      return !f || turf.booleanIntersects(f, area);
-    })
-    .map((c) => ({ ...c, jma: jmaCode(c.code) }));
+  return cands.find((c) => byCode.get(c.code) && turf.booleanPointInPolygon(pt, byCode.get(c.code))) ?? null;
 }
 
 // 気象庁の市町村コード（7 桁）：全国地方公共団体コード（5 桁）＋"00"。
@@ -129,7 +124,7 @@ function render() {
   const since = days ? new Date(Date.now() - days * 864e5).toISOString() : "";
   const levels = new Set([...filters.levels.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.level));
   const onlyChanges = filters.changes.checked;
-  const wanted = filters.city.value ? [filters.city.value] : state.cities.map((c) => c.jma);
+  const wanted = state.cities.map((c) => c.jma);
   const cityName = (jma) => state.cities.find((c) => c.jma === jma)?.name ?? state.meta.cities[jma] ?? jma;
 
   // 同じ時刻・同じ官署の電文（今までの形と新しい形の両方で来る）は 1 つにまとめる
