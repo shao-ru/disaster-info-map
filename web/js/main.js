@@ -26,6 +26,7 @@ import { matchesConditions } from "./student/conditions.js";
 import { setupContributors } from "./contributors.js";
 import { setupFlood } from "./flood.js";
 import { setupWeather } from "./weather.js";
+import { setupDisaster, showDisaster } from "./disaster.js";
 
 const state = {
   regions: null,
@@ -119,6 +120,7 @@ map.on("load", async () => {
   // 地図に重ねる情報：洪水の浸水深（検索範囲より下に入れる）と気象観測所
   setupFlood(map, $("flood-box"), "area-fill");
   setupWeather(map, $("weather-box"), $("weather-dialog"));
+  setupDisaster(map);
 
   try {
     state.regions = await loadRegions();
@@ -237,6 +239,7 @@ function showResult(title, shelters, area, boundary) {
   const [x0, y0, x1, y1] = bboxOf(area);
   map.fitBounds([[x0, y0], [x1, y1]], { padding: 30, maxZoom: 15, duration: 800 });
   applyConditions();
+  showDisaster(area, state.regions, title);   // 右の「災害情報」パネル
 }
 
 // ---------------------------------------------------------------- ⑦ 条件で色分け・一覧
