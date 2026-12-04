@@ -1,0 +1,74 @@
+# 毎日 1 回、気象データを更新する
+#   - 気象観測所の過去の記録（日ごと）  code/weather.py history  → data/static/weather/daily/
+#   - 埼玉県・千葉県の気象警報・注意報  code/jma_warnings.py     → data/static/warnings/
+# main には直接 push できない（ルールで PR が必須）ので、分岐を作って PR を開き、そのまま merge する。
+# その後、Pages への公開（pages.yml）を起動する（ボットの merge では pages.yml が自動では動かないため）。
+#
+# 初回だけ：リポジトリの Settings → Actions → General → Workflow permissions で
+#   「Allow GitHub Actions to create and approve pull requests」にチェックを入れる（PR を開くのに必要）
+# 手動で動かすとき：Actions → 「気象データの毎日更新」→ Run workflow
+name: 気象データの毎日更新
+
+on:
+  schedule:
+    - cron: "30 19 * * *"   # 毎日 04:30（日本時間）。GitHub の都合で遅れることがある
+  workflow_dispatch:
+
+permissions:
+  contents: write        # 分岐への push
+  pull-requests: write   # PR を開いて merge する
+  actions: write         # pages.yml を起動する
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Tokyo
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # どちらかが失敗しても、取れた分は保存する（失敗は最後のステップで知らせる）
+      - name: 過去の記録（先月と今月を取り直す）
+        id: weather
+        continue-on-error: true
+        run: python code/weather.py history --start "$(date -d "$(date +%Y-%m-01) -1 month" +%Y-%m)"
+      - name: 気象警報・注意報（埼玉県・千葉県）
+        id: warnings
+        continue-on-error: true
+        run: python code/jma_warnings.py
+
+      - name: 変わったところがあれば、PR を開いて merge し、Pages に公開する
+        run: |
+          git add data/static/weather/daily data/static/warnings
+          if git diff --cached --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git diff --cached --stat
+          branch="auto/data-$(date +%Y%m%d-%H%M)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -m "気象データの毎日更新（$(date +%Y-%m-%d)）"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "気象データの毎日更新（$(date +%Y-%m-%d)）" \
+            --body "GitHub Actions（update-data.yml）が自動で作った PR です。過去の記録（日ごと）と、埼玉県・千葉県の気象警報・注意報を更新しました。"
+          gh pr merge "$branch" --merge --delete-branch
+          gh workflow run pages.yml --ref main
+
+      - name: 取得に失敗したものがあれば、失敗として知らせる
+        if: steps.weather.outcome == 'failure' || steps.warnings.outcome == 'failure'
+        run: |
+          echo "::error::過去の記録=${{ steps.weather.outcome }}、警報・注意報=${{ steps.warnings.outcome }}。ログを確かめてください（取れた分は保存済み）"
+          exit 1

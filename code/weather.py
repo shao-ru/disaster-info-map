@@ -9,7 +9,8 @@ weather.py - 地域の気象観測所（アメダス）と、過去の気象デ�
   stations  対象地域の観測所の一覧を作る
             → data/static/weather/stations.geojson
   history   一覧の観測所の、過去の日ごとの値（降水量・気温・日照時間・降雪・積雪・風速・湿度）を集める
-            → data/static/weather/daily/<地点コード>.csv
+            → data/static/weather/daily/<地点コード>/<年-月>.csv（1 地点・1 か月で 1 ファイル）
+              data/static/weather/daily/meta.json（列の説明と、地点ごとにある月の一覧）
             取得元：気象庁「過去の気象データ検索」のページ（1 地点・1 か月ごとに 1 ページ）
 
 使用例：
@@ -17,6 +18,7 @@ weather.py - 地域の気象観測所（アメダス）と、過去の気象デ�
   uv run ./code/weather.py stations --city 千葉県柏市 --radius 50
 
   # 2024 年 1 月〜今月までの日ごとの値（すでにある月は飛ばし、最後の月だけ取り直す）
+  # （GitHub Actions の update-data.yml が毎日、先月と今月を取り直している）
   uv run ./code/weather.py history --start 2024-01
 
   # 1 地点だけ、期間を指定して取り直す
@@ -35,7 +37,7 @@ import math
 import re
 import sys
 import time
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -45,6 +47,7 @@ from amedas_rain import BOSAI, ETRN, SLEEP, etrn_stations, fetch_json, fetch_tex
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/static/weather"
+JST = timezone(timedelta(hours=9))
 
 # アメダス地点表（amedastable.json）の elems：1 文字ずつ、その観測をしているか
 ELEMS = ["temp", "precip", "wind", "wind2", "sun", "snow", "humidity", "pressure"]
@@ -258,29 +261,38 @@ def cmd_history(a):
     if a.code:
         stations = [s for s in stations if s["code"] in a.code]
     stations = [s for s in stations if s["block_no"]]
-    today = date.today()
+    today = datetime.now(JST).date()   # GitHub Actions（UTC）で動かしても、日本の日付で数える
     end = a.end or (today.year, today.month)
     keys = [c[0] for c in COLUMNS]
-    (OUT / "daily").mkdir(parents=True, exist_ok=True)
+    daily = OUT / "daily"
+    daily.mkdir(parents=True, exist_ok=True)
+    errors = 0
 
     for s in stations:
-        csv_path = OUT / "daily" / f"{s['code']}.csv"
+        folder = daily / s["code"]
         rows = {}
-        if csv_path.exists():
-            with open(csv_path, encoding="utf-8") as f:
-                rows = {r["date"]: r for r in csv.DictReader(f)}
+        # 以前の形（1 地点 1 ファイル：daily/<地点コード>.csv）があれば読み込み、月ごとのファイルに分け直す
+        legacy = daily / f"{s['code']}.csv"
+        for p in ([legacy] if legacy.exists() else []) + sorted(folder.glob("*.csv")):
+            with open(p, encoding="utf-8") as f:
+                rows.update({r["date"]: r for r in csv.DictReader(f)})
         have = {d[:7] for d in rows}
         last = max(have) if have else None
         todo = [(y, m) for y, m in months(a.start, end)
                 if a.force or f"{y}-{m:02d}" not in have or f"{y}-{m:02d}" == last]
         print(f"{s['code']} {s['name']}：{len(todo)} か月分を取得")
+        changed = set(have) if legacy.exists() else set()
         for y, m in todo:
             page = "daily_s1" if s["kind"] == "s" else "daily_a1"
             url = (f"{ETRN}/view/{page}.php?prec_no={s['prec_no']}&block_no={s['block_no']}"
                    f"&year={y}&month={m}&day=&view=")
             html = fetch_text(url)
             time.sleep(SLEEP)
-            days = parse_daily(html) if html else {}
+            if html is None:
+                errors += 1
+                print(f"  {y}-{m:02d}：取得できませんでした")
+                continue
+            days = parse_daily(html)
             if not days:
                 print(f"  {y}-{m:02d}：データなし")
                 continue
@@ -290,23 +302,36 @@ def cmd_history(a):
                     rows.pop(key, None)
                     continue
                 rows[key] = {"date": key, **{k: clean(vals.get(k, "")) for k in keys}}
+            changed.add(f"{y}-{m:02d}")
             print(f"  {y}-{m:02d}：{len(days)} 日")
-        # 1 つも値がない列（その観測をしていない）は書かない
+        # 1 つも値がない列（その観測をしていない）は書かない。列は地点ごとにそろえる
         used = [k for k in keys if any(r.get(k) for r in rows.values())]
-        with open(csv_path, "w", newline="", encoding="utf-8") as f:
-            w = csv.writer(f, lineterminator="\n")
-            w.writerow(["date"] + used)
-            for k in sorted(rows):
-                w.writerow([k] + [rows[k].get(c, "") for c in used])
-        print(f"  → {csv_path.relative_to(ROOT).as_posix()}（{len(rows)} 日、列：{', '.join(used)}）")
+        folder.mkdir(exist_ok=True)
+        for month in sorted(changed):
+            days = sorted(k for k in rows if k.startswith(month))
+            if not days:
+                continue
+            with open(folder / f"{month}.csv", "w", newline="", encoding="utf-8") as f:
+                w = csv.writer(f, lineterminator="\n")
+                w.writerow(["date"] + used)
+                for k in days:
+                    w.writerow([k] + [rows[k].get(c, "") for c in used])
+        if legacy.exists():
+            legacy.unlink()
+        print(f"  → {folder.relative_to(ROOT).as_posix()}/（{len(rows)} 日、書いた月 {len(changed)}、列：{', '.join(used)}）")
 
+    # アプリが読むファイルの一覧（地点ごとの月）。--code で一部だけ取っても、全地点分を書く
     meta = {
         "generated": today.isoformat(),
         "columns": [{"key": k, "label": lab, "unit": u} for k, lab, u, _ in COLUMNS],
+        "months": {p.name: sorted(x.stem for x in p.glob("*.csv"))
+                   for p in sorted(daily.iterdir()) if p.is_dir()},
         "source": "気象庁「過去の気象データ検索」",
         "sourceUrl": "https://www.data.jma.go.jp/stats/etrn/",
     }
-    (OUT / "daily" / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    (daily / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+    if errors:
+        sys.exit(f"⚠ 取得できなかった月が {errors} 件あります（もう一度実行してください）")
     print("✅ 完了")
 
 
