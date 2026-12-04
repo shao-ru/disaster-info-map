@@ -10,7 +10,7 @@
 //   ⑦ 条件で色分け ……… 課題 4  matchesConditions()（js/student/conditions.js）
 //                         画面の「条件」に合う避難所を緑、合わない避難所を灰色にし、一覧には合うものだけを出す
 //
-// ②④⑤⑦ は今は「仮の実装」です。課題を完成させると、選んだ地域・条件の結果が正しく表示されます。
+// ②④⑤⑦ の課題の関数は、2026-12 に教員が実装しました（説明とヒントのコメントは、読んで学べるように残しています）。
 
 import { CONFIG } from "./config.js";
 import { loadRegions, loadShelters, loadBoundary } from "./data.js";

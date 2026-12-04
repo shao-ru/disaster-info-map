@@ -45,8 +45,9 @@ import { bboxOf, bboxesOverlap, isInside } from "../geo.js";
 // =====================================================================
 
 export function findPrefectures(area, regions) {
-  // ---- 仮の実装：どこを選んでも千葉県（12）だけを返す（ここを書き換える） ----
-  return ["12"];
+  const box = bboxOf(area);
+  const codes = regions.cities.filter((c) => bboxesOverlap(c.bbox, box)).map((c) => c.prefCode);
+  return [...new Set(codes)];
 }
 
 // =====================================================================
@@ -66,6 +67,5 @@ export function findPrefectures(area, regions) {
 // =====================================================================
 
 export function filterInArea(shelters, area) {
-  // ---- 仮の実装：何も選ばずに全部返す（ここを書き換える） ----
-  return shelters;
+  return shelters.filter((f) => isInside(f.geometry.coordinates, area));
 }

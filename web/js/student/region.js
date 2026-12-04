@@ -31,6 +31,5 @@
 // =====================================================================
 
 export function getRegion(prefName, cityName, regions) {
-  // ---- 仮の実装：何を選んでも柏市を返す（ここを書き換える） ----
-  return regions.cities.find((c) => c.fullName === "千葉県柏市");
+  return regions.cities.find((c) => c.pref === prefName && c.name === cityName) ?? null;
 }
