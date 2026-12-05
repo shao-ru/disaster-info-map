@@ -35,15 +35,19 @@ export function setupDisaster(map) {
   filters.period.value = "7";
   // 種類はチェックボックス。注意報は件数が多いので、最初は外しておく
   for (const [key, label] of LEVELS) {
+    // ☑ のあとに色の札（☑ は札の外に置く）
     const lab = document.createElement("label");
-    lab.className = `chip chip-${key}`;
+    lab.className = "dz-level";
     const cb = document.createElement("input");
     cb.type = "checkbox";
     cb.dataset.level = key;
     cb.dataset.label = label;
     cb.checked = key !== "advisory";
     cb.addEventListener("change", render);
-    lab.append(cb, label);
+    const tag = document.createElement("span");
+    tag.className = `chip chip-${key}`;
+    tag.textContent = label;
+    lab.append(cb, tag);
     filters.levels.append(lab);
   }
   for (const el of [filters.period, filters.changes]) el.addEventListener("change", render);

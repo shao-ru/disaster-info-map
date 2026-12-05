@@ -77,7 +77,7 @@ uv run ./code/weather.py history --start 2024-01
 
 - `stations`：中心の市から ○ km 以内のアメダス観測所の一覧 → `static/weather/stations.geojson`
 - `history`：一覧の観測所の日ごとの値（降水量・気温・日照時間・降雪・積雪・風速・湿度）→ `static/weather/daily/<地点コード>/<年-月>.csv`（1 地点・1 か月で 1 ファイル）。どの月があるかは `static/weather/daily/meta.json` の `months` に書く。すでにある月は飛ばし、最後の月だけ取り直す
-- `history` は GitHub Actions（`.github/workflows/update-data.yml`）が毎日 04:30（日本時間）に先月と今月を取り直し、PR を開いて自動で merge する。手で実行する必要はない
+- `history` は GitHub Actions（`.github/workflows/update-data.yml`）が毎日 01:00（日本時間。GitHub の都合で数時間遅れることがある）に先月と今月を取り直し、PR を開いて自動で merge する。手で実行する必要はない
 - リアルタイムの値（10 分ごと）は、アプリがブラウザーから気象庁のデータを直接読む（このスクリプトは不要）。読めないときは画面に注意が出て、過去の記録だけ見られる
 - 取得元はどちらも気象庁ホームページで、公式 API ではない。形が変わったら直す必要がある。リクエストの間隔（1 秒）は短くしない
 
