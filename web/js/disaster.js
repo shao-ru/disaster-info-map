@@ -135,20 +135,24 @@ function render() {
       for (const [code, status] of r.cities[jma] ?? []) {
         const name = state.meta.kinds[code] ?? code;
         if (!levels.has(levelOf(name))) continue;
-        if (onlyChanges && status === "継続") continue;
         const key = `${r.time}|${r.office}`;
-        if (!groups.has(key)) groups.set(key, { time: r.time, office: r.office, headline: r.headline, items: new Map() });
+        if (!groups.has(key)) groups.set(key, { time: r.time, office: r.office, headline: r.headline, items: new Map(), changed: false });
         const g = groups.get(key);
         if (r.title.includes("Ｈ２７") && r.headline) g.headline = r.headline;   // 見出しは 1 電文ですべてを書く今までの形を優先
+        if (status !== "継続") g.changed = true;
         g.items.set(`${jma}|${code}|${status}`, { city: cityName(jma), name, status, level: levelOf(name) });
       }
     }
   }
 
-  const list = [...groups.values()].sort((a, b) => (a.time < b.time ? 1 : -1));
+  // 「発表・解除だけ」のときは、継続しかない時刻のカードを出さない。
+  // 出すカードの中では、継続中の注意報・警報も灰色で添える（見出しが継続中のものを説明していることがあるため）
+  const list = [...groups.values()]
+    .filter((g) => !onlyChanges || g.changed)
+    .sort((a, b) => (a.time < b.time ? 1 : -1));
   $("disaster-count").textContent = `${list.length} 件`;
   if (!list.length) {
-    body.append(note("条件に合う情報はありません。期間を広げるか、「継続中も表示」をオンにしてみてください。"));
+    body.append(note("条件に合う情報はありません。期間を広げるか、「発表・解除だけ」を外してみてください。"));
   }
   for (const g of list) body.append(card(g));
   const first = state.meta.months[0];
@@ -167,7 +171,8 @@ function card(g) {
   if (g.headline) {
     const p = document.createElement("p");
     p.className = "dz-headline";
-    p.textContent = g.headline;
+    p.innerHTML = `<span class="dz-scope">県全体</span>`;
+    p.append(g.headline);   // 見出しは県全体についての文（この市区町村だけの話ではない）
     li.append(p);
   }
   // 市区町村ごとに 1 行
@@ -184,10 +189,13 @@ function card(g) {
     c.className = "dz-city";
     c.textContent = city;
     row.append(c);
+    const order = { 発表: 0, 解除: 1, 継続: 2 };
+    items.sort((a, b) => (order[a.status] ?? 0) - (order[b.status] ?? 0));
     for (const it of items) {
       const b = document.createElement("span");
-      b.className = `dz-kind dz-${it.level}${it.status === "解除" ? " dz-off" : ""}`;
-      b.textContent = `${it.name} ${it.status}`;
+      const extra = it.status === "解除" ? " dz-off" : it.status === "継続" ? " dz-cont" : "";
+      b.className = `dz-kind dz-${it.level}${extra}`;
+      b.textContent = it.status === "継続" ? `${it.name} 継続中` : `${it.name} ${it.status}`;
       row.append(b);
     }
     ul.append(row);
