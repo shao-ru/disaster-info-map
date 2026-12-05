@@ -366,17 +366,16 @@ body {
 .dz-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; background: #fff; }
 .dz-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .dz-head time { font-weight: 600; }
-.dz-headline { margin: 4px 0; font-size: 13px; }
+.dz-headline { margin: 6px 0 0; font-size: 12px; }   /* 気象庁の見出し（県全体・参考） */
 .dz-items { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .dz-items li { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; font-size: 13px; }
-.dz-city { font-weight: 600; margin-right: 4px; }
+.dz-items li.dz-summary { display: block; font-weight: 600; font-size: 14px; }   /* この市区町村で何が変わったか */
 .dz-kind { font-size: 12px; padding: 1px 6px; border-radius: 4px; border: 1px solid transparent; }
 .dz-advisory { background: #fff4c2; color: #6b4e00; }      /* 注意報：黄 */
 .dz-warning { background: #ffd9d6; color: #9b1c12; }       /* 警報：赤 */
 .dz-special { background: #e6d8f5; color: #4a1d80; }       /* 特別警報：紫 */
 .dz-off { background: #e3f4e8; color: #1d6b2f; border-color: #b7dfc2; }   /* 解除：淡い緑（取り消し線は「誤り」に見えるので使わない） */
 .dz-cont { background: #f1f3f5; color: #555; border-color: #dee2e6; }   /* 継続中：灰色（カードの主役は発表・解除） */
-.dz-scope { display: inline-block; font-size: 11px; padding: 0 5px; margin-right: 6px; border-radius: 3px; background: #e8eef6; color: #1f4f8f; vertical-align: 1px; }
 .dz-note { margin: 8px 0; }
 .chip-advisory:has(input:checked) { background: #b88a00; border-color: #b88a00; }
 .chip-warning:has(input:checked) { background: #c62f22; border-color: #c62f22; }

@@ -172,14 +172,7 @@ function card(g) {
   head.className = "dz-head";
   head.innerHTML = `<time datetime="${g.time}">${when}</time><span class="muted">${g.office}</span>`;
   li.append(head);
-  if (g.headline) {
-    const p = document.createElement("p");
-    p.className = "dz-headline";
-    p.innerHTML = `<span class="dz-scope">この時点の県全体</span>`;
-    p.append(g.headline);   // 見出しは「この電文を出した後、県全体で何が出ているか」の要約。変わったもの（解除など）の説明ではない
-    li.append(p);
-  }
-  // 市区町村ごとに 1 行
+  // 市区町村ごとに、「何が変わったか」の 1 文と札の行
   const byCity = new Map();
   for (const it of g.items.values()) {
     if (!byCity.has(it.city)) byCity.set(it.city, []);
@@ -188,13 +181,13 @@ function card(g) {
   const ul = document.createElement("ul");
   ul.className = "dz-items";
   for (const [city, items] of byCity) {
-    const row = document.createElement("li");
-    const c = document.createElement("span");
-    c.className = "dz-city";
-    c.textContent = city;
-    row.append(c);
     const order = { 発表: 0, 解除: 1, 継続: 2 };
     items.sort((a, b) => (order[a.status] ?? 0) - (order[b.status] ?? 0));
+    const s = document.createElement("li");
+    s.className = "dz-summary";
+    s.textContent = summary(city, items);
+    ul.append(s);
+    const row = document.createElement("li");
     for (const it of items) {
       const b = document.createElement("span");
       const extra = it.status === "解除" ? " dz-off" : it.status === "継続" ? " dz-cont" : "";
@@ -205,7 +198,25 @@ function card(g) {
     ul.append(row);
   }
   li.append(ul);
+  // 気象庁の見出しは「この電文を出した後、県全体で何が出ているか」の要約で、
+  // この市区町村で変わったもの（解除など）の説明ではない。参考として小さく添える
+  if (g.headline) {
+    const p = document.createElement("p");
+    p.className = "dz-headline muted";
+    p.textContent = `この時点の県全体：${g.headline}`;
+    li.append(p);
+  }
   return li;
+}
+
+// 例：「柏市：強風注意報を解除。乾燥注意報は継続中。」
+function summary(city, items) {
+  const names = (st) => items.filter((it) => it.status === st).map((it) => it.name).join("・");
+  const parts = [];
+  if (names("発表")) parts.push(`${names("発表")}を発表。`);
+  if (names("解除")) parts.push(`${names("解除")}を解除。`);
+  if (names("継続")) parts.push(`${names("継続")}は継続中。`);
+  return `${city}：${parts.join("")}`;
 }
 
 function note(text) {
