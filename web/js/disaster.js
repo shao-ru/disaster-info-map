@@ -33,18 +33,18 @@ export function setupDisaster(map) {
   };
   for (const [days, label] of PERIODS) filters.period.append(new Option(label, days));
   filters.period.value = "7";
+  // 種類はチェックボックス。注意報は件数が多いので、最初は外しておく
   for (const [key, label] of LEVELS) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = `chip chip-${key}`;
-    b.dataset.level = key;
-    b.textContent = label;
-    b.setAttribute("aria-pressed", "true");
-    b.addEventListener("click", () => {
-      b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
-      render();
-    });
-    filters.levels.append(b);
+    const lab = document.createElement("label");
+    lab.className = `chip chip-${key}`;
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.dataset.level = key;
+    cb.dataset.label = label;
+    cb.checked = key !== "advisory";
+    cb.addEventListener("change", render);
+    lab.append(cb, label);
+    filters.levels.append(lab);
   }
   for (const el of [filters.period, filters.changes]) el.addEventListener("change", render);
   $("disaster-close").addEventListener("click", () => toggle(false));
@@ -122,7 +122,8 @@ function render() {
 
   const days = Number(filters.period.value);
   const since = days ? new Date(Date.now() - days * 864e5).toISOString() : "";
-  const levels = new Set([...filters.levels.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.level));
+  const checked = [...filters.levels.querySelectorAll("input:checked")];
+  const levels = new Set(checked.map((b) => b.dataset.level));
   const onlyChanges = filters.changes.checked;
   const wanted = state.cities.map((c) => c.jma);
   const cityName = (jma) => state.cities.find((c) => c.jma === jma)?.name ?? state.meta.cities[jma] ?? jma;
@@ -152,7 +153,10 @@ function render() {
     .sort((a, b) => (a.time < b.time ? 1 : -1));
   $("disaster-count").textContent = `${list.length} 件`;
   if (!list.length) {
-    body.append(note("条件に合う情報はありません。期間を広げるか、「発表・解除だけ」を外してみてください。"));
+    // 例：「この期間に、特別警報・警報の情報はありません。」
+    body.append(note(checked.length
+      ? `この期間に、${checked.map((b) => b.dataset.label).join("・")}の情報はありません。`
+      : "種類（特別警報・警報・注意報）を 1 つ以上選んでください。"));
   }
   for (const g of list) body.append(card(g));
   const first = state.meta.months[0];

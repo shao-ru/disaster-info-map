@@ -378,9 +378,12 @@ body {
 .dz-cont { background: #f1f3f5; color: #555; border-color: #dee2e6; }   /* 継続中：灰色（カードの主役は発表・解除） */
 .dz-scope { display: inline-block; font-size: 11px; padding: 0 5px; margin-right: 6px; border-radius: 3px; background: #e8eef6; color: #1f4f8f; vertical-align: 1px; }
 .dz-note { margin: 8px 0; }
-.chip-advisory[aria-pressed="true"] { background: #b88a00; border-color: #b88a00; }
-.chip-warning[aria-pressed="true"] { background: #c62f22; border-color: #c62f22; }
-.chip-special[aria-pressed="true"] { background: #6a35a8; border-color: #6a35a8; }
+.chip-advisory:has(input:checked) { background: #b88a00; border-color: #b88a00; }
+.chip-warning:has(input:checked) { background: #c62f22; border-color: #c62f22; }
+.chip-special:has(input:checked) { background: #6a35a8; border-color: #6a35a8; }
+.dz-filters .chip { display: inline-flex; align-items: center; gap: 4px; }
+.dz-filters .chip:has(input:checked) { color: #fff; }
+.dz-filters .chip input { margin: 0; }
 .disaster-open { position: absolute; top: 10px; right: 54px; z-index: 5; font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
 .disaster-open[hidden] { display: none; }
 
