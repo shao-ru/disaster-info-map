@@ -3,6 +3,12 @@ name: チェック
 
 on:
   pull_request:
+    # 毎日の自動更新（update-data.yml）が作る PR は、気象データ・警報の記録だけを変える。
+    # 避難所や写真のチェックは要らないうえ、ボットの PR では「承認待ち」のまま期限切れになり ❌ が残るので、
+    # 変更が次のフォルダーだけのときは、このチェックを動かさない
+    paths-ignore:
+      - "data/static/weather/**"
+      - "data/static/warnings/**"
 
 jobs:
   check:
