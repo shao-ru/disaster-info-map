@@ -40,6 +40,12 @@ export const CONFIG = {
     visible: true,
   },
 
+  // 気象観測所の予報（今日・明日の 1 時間ごと）：Open-Meteo の JMA（気象庁の数値予報モデル）。js/forecast.js
+  forecast: {
+    url: "https://api.open-meteo.com/v1/jma",
+    refreshMinutes: 60,   // 予報を読み直す間隔（分）
+  },
+
   // 気象警報・注意報の記録（code/jma_warnings.py が毎日作る。埼玉県・千葉県）
   warnings: {
     metaUrl: "../data/static/warnings/meta.json",
