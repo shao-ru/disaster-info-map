@@ -171,8 +171,8 @@ function card(g) {
   if (g.headline) {
     const p = document.createElement("p");
     p.className = "dz-headline";
-    p.innerHTML = `<span class="dz-scope">県全体</span>`;
-    p.append(g.headline);   // 見出しは県全体についての文（この市区町村だけの話ではない）
+    p.innerHTML = `<span class="dz-scope">この時点の県全体</span>`;
+    p.append(g.headline);   // 見出しは「この電文を出した後、県全体で何が出ているか」の要約。変わったもの（解除など）の説明ではない
     li.append(p);
   }
   // 市区町村ごとに 1 行
