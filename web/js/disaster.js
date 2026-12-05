@@ -33,18 +33,18 @@ export function setupDisaster(map) {
   };
   for (const [days, label] of PERIODS) filters.period.append(new Option(label, days));
   filters.period.value = "7";
+  // 種類はチェックボックス。注意報は件数が多いので、最初は外しておく
   for (const [key, label] of LEVELS) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = `chip chip-${key}`;
-    b.dataset.level = key;
-    b.textContent = label;
-    b.setAttribute("aria-pressed", "true");
-    b.addEventListener("click", () => {
-      b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
-      render();
-    });
-    filters.levels.append(b);
+    const lab = document.createElement("label");
+    lab.className = `chip chip-${key}`;
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.dataset.level = key;
+    cb.dataset.label = label;
+    cb.checked = key !== "advisory";
+    cb.addEventListener("change", render);
+    lab.append(cb, label);
+    filters.levels.append(lab);
   }
   for (const el of [filters.period, filters.changes]) el.addEventListener("change", render);
   $("disaster-close").addEventListener("click", () => toggle(false));
@@ -122,7 +122,8 @@ function render() {
 
   const days = Number(filters.period.value);
   const since = days ? new Date(Date.now() - days * 864e5).toISOString() : "";
-  const levels = new Set([...filters.levels.querySelectorAll("[aria-pressed=true]")].map((b) => b.dataset.level));
+  const checked = [...filters.levels.querySelectorAll("input:checked")];
+  const levels = new Set(checked.map((b) => b.dataset.level));
   const onlyChanges = filters.changes.checked;
   const wanted = state.cities.map((c) => c.jma);
   const cityName = (jma) => state.cities.find((c) => c.jma === jma)?.name ?? state.meta.cities[jma] ?? jma;
@@ -135,20 +136,27 @@ function render() {
       for (const [code, status] of r.cities[jma] ?? []) {
         const name = state.meta.kinds[code] ?? code;
         if (!levels.has(levelOf(name))) continue;
-        if (onlyChanges && status === "継続") continue;
         const key = `${r.time}|${r.office}`;
-        if (!groups.has(key)) groups.set(key, { time: r.time, office: r.office, headline: r.headline, items: new Map() });
+        if (!groups.has(key)) groups.set(key, { time: r.time, office: r.office, headline: r.headline, items: new Map(), changed: false });
         const g = groups.get(key);
         if (r.title.includes("Ｈ２７") && r.headline) g.headline = r.headline;   // 見出しは 1 電文ですべてを書く今までの形を優先
+        if (status !== "継続") g.changed = true;
         g.items.set(`${jma}|${code}|${status}`, { city: cityName(jma), name, status, level: levelOf(name) });
       }
     }
   }
 
-  const list = [...groups.values()].sort((a, b) => (a.time < b.time ? 1 : -1));
+  // 「発表・解除だけ」のときは、継続しかない時刻のカードを出さない。
+  // 出すカードの中では、継続中の注意報・警報も灰色で添える（見出しが継続中のものを説明していることがあるため）
+  const list = [...groups.values()]
+    .filter((g) => !onlyChanges || g.changed)
+    .sort((a, b) => (a.time < b.time ? 1 : -1));
   $("disaster-count").textContent = `${list.length} 件`;
   if (!list.length) {
-    body.append(note("条件に合う情報はありません。期間を広げるか、「継続中も表示」をオンにしてみてください。"));
+    // 例：「この期間に、特別警報・警報の情報はありません。」
+    body.append(note(checked.length
+      ? `この期間に、${checked.map((b) => b.dataset.label).join("・")}の情報はありません。`
+      : "種類（特別警報・警報・注意報）を 1 つ以上選んでください。"));
   }
   for (const g of list) body.append(card(g));
   const first = state.meta.months[0];
@@ -164,13 +172,7 @@ function card(g) {
   head.className = "dz-head";
   head.innerHTML = `<time datetime="${g.time}">${when}</time><span class="muted">${g.office}</span>`;
   li.append(head);
-  if (g.headline) {
-    const p = document.createElement("p");
-    p.className = "dz-headline";
-    p.textContent = g.headline;
-    li.append(p);
-  }
-  // 市区町村ごとに 1 行
+  // 市区町村ごとに、「何が変わったか」の 1 文と札の行
   const byCity = new Map();
   for (const it of g.items.values()) {
     if (!byCity.has(it.city)) byCity.set(it.city, []);
@@ -179,21 +181,42 @@ function card(g) {
   const ul = document.createElement("ul");
   ul.className = "dz-items";
   for (const [city, items] of byCity) {
+    const order = { 発表: 0, 解除: 1, 継続: 2 };
+    items.sort((a, b) => (order[a.status] ?? 0) - (order[b.status] ?? 0));
+    const s = document.createElement("li");
+    s.className = "dz-summary";
+    s.textContent = summary(city, items);
+    ul.append(s);
     const row = document.createElement("li");
-    const c = document.createElement("span");
-    c.className = "dz-city";
-    c.textContent = city;
-    row.append(c);
     for (const it of items) {
       const b = document.createElement("span");
-      b.className = `dz-kind dz-${it.level}${it.status === "解除" ? " dz-off" : ""}`;
-      b.textContent = `${it.name} ${it.status}`;
+      const extra = it.status === "解除" ? " dz-off" : it.status === "継続" ? " dz-cont" : "";
+      b.className = `dz-kind dz-${it.level}${extra}`;
+      b.textContent = it.status === "継続" ? `${it.name} 継続中` : `${it.name} ${it.status}`;
       row.append(b);
     }
     ul.append(row);
   }
   li.append(ul);
+  // 気象庁の見出しは「この電文を出した後、県全体で何が出ているか」の要約で、
+  // この市区町村で変わったもの（解除など）の説明ではない。参考として小さく添える
+  if (g.headline) {
+    const p = document.createElement("p");
+    p.className = "dz-headline muted";
+    p.textContent = `この時点の県全体：${g.headline}`;
+    li.append(p);
+  }
   return li;
+}
+
+// 例：「柏市：強風注意報を解除。乾燥注意報は継続中。」
+function summary(city, items) {
+  const names = (st) => items.filter((it) => it.status === st).map((it) => it.name).join("・");
+  const parts = [];
+  if (names("発表")) parts.push(`${names("発表")}を発表。`);
+  if (names("解除")) parts.push(`${names("解除")}を解除。`);
+  if (names("継続")) parts.push(`${names("継続")}は継続中。`);
+  return `${city}：${parts.join("")}`;
 }
 
 function note(text) {
