@@ -10,8 +10,10 @@
 //   地図：観測所ごとに、最新の 1 時間降水量と気温の札を出す（雨の強さで色が変わる）
 //   欄　：観測時刻・自動更新の状態。読めなかったときは注意を出す
 //   札を押す：「直近 24 時間（10 分ごと）」と「過去の記録（日ごと）」のグラフ（Chart.js）
+//   予報　：札にいまの時間の天気の絵、ダイアログのグラフの上に今日・明日の 1 時間ごとの予報（js/forecast.js）
 
 import { CONFIG } from "./config.js";
+import { loadForecasts, current, forecastBlock } from "./forecast.js";
 
 const JMA = CONFIG.weather.jmaUrl;
 
@@ -87,7 +89,7 @@ export async function setupWeather(map, box, dialog) {
     return;
   }
 
-  const state = { visible: CONFIG.weather.visible, timer: null, latest: null, values: {}, markers: [] };
+  const state = { visible: CONFIG.weather.visible, timer: null, latest: null, values: {}, markers: [], forecasts: {} };
 
   // ---- 欄
   box.textContent = "";
@@ -119,17 +121,24 @@ export async function setupWeather(map, box, dialog) {
     const m = el("button", "wx-marker");
     m.type = "button";
     m.title = `${p.name}（地点コード ${p.code}）`;
-    m.append(el("b", null, p.name), el("span", "wx-value", "…"));
+    const name = el("b");
+    name.append(el("span", "wx-icon"), p.name);   // 天気の絵は予報を読んでから入れる
+    m.append(name, el("span", "wx-value", "…"));
     m.addEventListener("click", (e) => {
       e.stopPropagation();
       openStation(dialog, p, state);
     });
     const marker = new maplibregl.Marker({ element: m, anchor: "bottom", offset: [0, -6] }).setLngLat(f.geometry.coordinates);
-    state.markers.push({ marker, el: m, props: p });
+    const [lng, lat] = f.geometry.coordinates;
+    state.markers.push({ marker, el: m, props: p, lng, lat });
   }
 
   function paint() {
     for (const { el: m, props } of state.markers) {
+      const now = current(state.forecasts[props.code]);
+      m.querySelector(".wx-icon").textContent = now?.icon ?? "";
+      m.title = `${props.name}（地点コード ${props.code}）` + (now ? `
+予報（いまの時間）：${now.label}` : "");
       const v = state.values[props.code];
       const span = m.querySelector(".wx-value");
       if (!v) {
@@ -148,7 +157,18 @@ export async function setupWeather(map, box, dialog) {
     }
   }
 
+  // 予報（読めなくても観測の表示には影響させない）
+  async function refreshForecast() {
+    try {
+      state.forecasts = await loadForecasts(state.markers.map(({ props, lng, lat }) => ({ code: props.code, lng, lat })));
+    } catch {
+      /* 予報が読めないときは絵を出さないだけ */
+    }
+    paint();
+  }
+
   async function refresh() {
+    refreshForecast();
     status.className = "wx-status";
     status.textContent = "気象庁のデータを読み込み中…";
     try {
@@ -210,6 +230,11 @@ function openStation(dialog, p, state) {
   body.textContent = "";
 
   const sub = el("p", "muted", `地点コード ${p.code}・標高 ${p.alt} m・中心から ${p.km} km`);
+  // グラフの上に、今日・明日の 1 時間ごとの予報
+  const fcBox = el("div", "fc-box", "予報を読み込み中…");
+  const fc = state.forecasts[p.code];
+  if (fc) fcBox.replaceChildren(forecastBlock(fc, p.code));
+  else fcBox.textContent = "予報を読み込めませんでした（しばらくしてから開き直してください）。";
   const tabs = el("div", "wx-tabs");
   tabs.setAttribute("role", "tablist");
   const tabRecent = el("button", null, "直近 24 時間（10 分ごと）");
@@ -234,7 +259,7 @@ function openStation(dialog, p, state) {
   box.append(canvas);
   const summary = el("p", "wx-summary");
   const source = el("p", "notice", "出典：気象庁（直近 24 時間はアメダスのリアルタイムの値、過去の記録は「過去の気象データ検索」の値）。");
-  body.append(sub, tabs, controls, msg, box, summary, source);
+  body.append(sub, fcBox, tabs, controls, msg, box, summary, source);
 
   let mode = "recent";
   let recent = null;    // { labels, series: {key: [...]}, error }

@@ -223,6 +223,22 @@ body {
 .wx-msg-ng { color: var(--warn-ink); background: var(--warn-bg); padding: 4px 8px; border-radius: 4px; }
 .wx-chart { position: relative; height: min(46vh, 320px); }
 .wx-summary { font-size: 13px; margin: 6px 0 0; }
+.wx-icon { margin-right: 2px; font-weight: normal; }   /* 札の天気の絵（予報・いまの時間） */
+/* 観測所のダイアログ：今日・明日の 1 時間ごとの予報（js/forecast.js） */
+.fc-box { margin: 8px 0 4px; font-size: 13px; color: var(--muted); }
+.fc { color: var(--ink); }
+.fc h3 { font-size: 14px; margin: 0 0 4px; }
+.fc-day { margin: 6px 0 2px; font-weight: 600; font-size: 13px; }
+.fc-scroll { position: relative; overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+.fc-row { display: flex; }
+.fc-col { flex: 0 0 auto; min-width: 38px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 3px 2px; font-size: 12px; font-variant-numeric: tabular-nums; border-right: 1px solid var(--line); }
+.fc-col:last-child { border-right: 0; }
+.fc-h { color: var(--muted); font-size: 11px; }
+.fc-i { font-size: 18px; line-height: 1.2; }
+.fc-p { color: #2f7fd8; }
+.fc-rain { background: #eaf3ff; }      /* 1 mm 以上の雨 */
+.fc-past { opacity: .45; }             /* もう過ぎた時間 */
+.fc-now { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* =========================================================
    パネルの折りたたみ（PC：左収納 / スマホ：下ボトムシート）
