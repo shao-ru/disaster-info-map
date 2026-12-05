@@ -240,9 +240,11 @@ async function runNear() {
 
 // ---------------------------------------------------------------- ③ 地名・住所で探す
 let placeMarker = null;   // 選んだ地名の位置（青いピン）
+let chosen = null;        // 候補から選んだ地点 { q, pl }。入力が同じなら「表示」で検索し直さず、範囲だけ変えて表示する
 async function runKeyword() {
   const q = $("keyword").value.trim();
   const box = $("kw-results");
+  if (chosen && chosen.q === q) return showPlace(chosen.pl);
   if (!q) {
     setStatus("地名・住所・施設名を入れてください（例：吉川駅、柏市柏 1 丁目）", "warn");
     return;
@@ -260,13 +262,8 @@ async function runKeyword() {
     return;
   }
   const go = (pl) => {
-    box.hidden = true;
-    placeMarker ??= new maplibregl.Marker({ color: "#1f6fd1" });
-    placeMarker.setLngLat([pl.lng, pl.lat]).addTo(map);
-    const km = Number($("radius").value);
-    state.origin = { lng: pl.lng, lat: pl.lat, label: pl.title };
-    state.target = { point: pl, label: pl.title };
-    search(circleArea(pl, km), `${pl.title}から半径 ${km} km`, null);
+    chosen = { q, pl };
+    showPlace(pl);
   };
   if (places.length === 1) return go(places[0]);
   // 候補が複数：近い順に 10 件まで出して選んでもらう
@@ -282,6 +279,17 @@ async function runKeyword() {
     return li;
   }));
   box.hidden = false;
+}
+
+// 選んだ地点に青いピンを立てて、その周辺（いま選んでいる半径）を表示する
+function showPlace(pl) {
+  $("kw-results").hidden = true;
+  placeMarker ??= new maplibregl.Marker({ color: "#1f6fd1" });
+  placeMarker.setLngLat([pl.lng, pl.lat]).addTo(map);
+  const km = Number($("radius").value);
+  state.origin = { lng: pl.lng, lat: pl.lat, label: pl.title };
+  state.target = { point: pl, label: pl.title };
+  return search(circleArea(pl, km), `${pl.title}から半径 ${km} km`, null);
 }
 
 // ---------------------------------------------------------------- ④⑤ 避難所を探す
