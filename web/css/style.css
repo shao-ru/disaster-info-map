@@ -374,7 +374,7 @@ body {
 .dz-advisory { background: #fff4c2; color: #6b4e00; }      /* 注意報：黄 */
 .dz-warning { background: #ffd9d6; color: #9b1c12; }       /* 警報：赤 */
 .dz-special { background: #e6d8f5; color: #4a1d80; }       /* 特別警報：紫 */
-.dz-off { background: #fff; color: var(--muted); border-color: var(--line); text-decoration: line-through; }   /* 解除 */
+.dz-off { background: #e3f4e8; color: #1d6b2f; border-color: #b7dfc2; }   /* 解除：淡い緑（取り消し線は「誤り」に見えるので使わない） */
 .dz-note { margin: 8px 0; }
 .chip-advisory[aria-pressed="true"] { background: #b88a00; border-color: #b88a00; }
 .chip-warning[aria-pressed="true"] { background: #c62f22; border-color: #c62f22; }
