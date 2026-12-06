@@ -110,7 +110,30 @@ async function loadRecords() {
     if (!res.ok) throw new Error(`${m}.jsonl（${res.status}）`);
     return res.text();
   }));
-  state.records = texts.flatMap((t) => t.split("\n").filter(Boolean).map((line) => JSON.parse(line)));
+  state.records = pickRecords(texts.flatMap((t) => t.split("\n").filter(Boolean).map((line) => JSON.parse(line))));
+}
+
+// 気象庁は移行期間中、同じ内容を 2 つの形で出している（1〜3 分ずれる）
+//   新しい形（Ｒ０６）：現象（暴風・波浪・その他注意報…）ごとに 1 電文。変わったときだけ出る
+//   今までの形（Ｈ２７）：1 電文にすべての種類。6 時間ごとに「継続」だけの電文も出る
+// 両方使うと同じ発表・解除がカードに 2 回出るので、新しい形を使う。
+// 今までの形は、近くに新しい形がなく、発表・解除を含むときだけ使う（新しい形の取りこぼしに備える）。
+// 新しい形の電文は、同じ官署で 5 分以内のものを 1 つのカードにまとめる（group にその最初の時刻を入れる）
+const isNewForm = (r) => r.title.includes("Ｒ０６");
+function pickRecords(all) {
+  const news = all.filter(isNewForm).sort((a, b) => (a.time < b.time ? -1 : 1));
+  const near = (a, b, min) => a.office === b.office && Math.abs(new Date(a.time) - new Date(b.time)) <= min * 60e3;
+  const starts = [];
+  for (const r of news) {
+    const s = starts.findLast((x) => near(x, r, 5));
+    r.group = s ? s.time : r.time;
+    if (!s) starts.push(r);
+  }
+  const olds = all.filter((r) => !isNewForm(r)
+    && !news.some((n) => near(n, r, 10))
+    && Object.values(r.cities).some((list) => list.some(([, st]) => st !== "継続")));
+  for (const r of olds) r.group = r.time;
+  return [...news, ...olds];
 }
 
 // 絞り込みに合わせて一覧を作る
@@ -132,7 +155,7 @@ function render() {
   const wanted = state.cities.map((c) => c.jma);
   const cityName = (jma) => state.cities.find((c) => c.jma === jma)?.name ?? state.meta.cities[jma] ?? jma;
 
-  // 同じ時刻・同じ官署の電文（今までの形と新しい形の両方で来る）は 1 つにまとめる
+  // 同じ官署で続けて出た電文（新しい形は現象ごとに分かれて来る）は 1 枚のカードにまとめる（pickRecords の group）
   const groups = new Map();
   for (const r of state.records) {
     if (r.status !== "通常" || new Date(r.time).toISOString() < since) continue;
@@ -140,10 +163,11 @@ function render() {
       for (const [code, status] of r.cities[jma] ?? []) {
         const name = state.meta.kinds[code] ?? code;
         if (!levels.has(levelOf(name))) continue;
-        const key = `${r.time}|${r.office}`;
-        if (!groups.has(key)) groups.set(key, { time: r.time, office: r.office, headline: r.headline, items: new Map(), changed: false });
+        const key = `${r.group}|${r.office}`;
+        if (!groups.has(key)) groups.set(key, { time: r.group, office: r.office, headlines: new Map(), items: new Map(), changed: false });
         const g = groups.get(key);
-        if (r.title.includes("Ｈ２７") && r.headline) g.headline = r.headline;   // 見出しは 1 電文ですべてを書く今までの形を優先
+        // 見出しは電文ごと。新しい形は現象の名前を添える（例：「暴風」）
+        if (r.headline) g.headlines.set(r.title.match(/Ｒ０６）（(.+?)）/)?.[1] ?? "", r.headline);
         if (status !== "継続") g.changed = true;
         g.items.set(`${jma}|${code}|${status}`, { city: cityName(jma), name, status, level: levelOf(name) });
       }
@@ -202,12 +226,12 @@ function card(g) {
     ul.append(row);
   }
   li.append(ul);
-  // 気象庁の見出しは「この電文を出した後、県全体で何が出ているか」の要約で、
+  // 気象庁の見出しは、電文を出した後に県内で何が出ているかの要約で、
   // この市区町村で変わったもの（解除など）の説明ではない。参考として小さく添える
-  if (g.headline) {
+  for (const [kind, text] of g.headlines) {
     const p = document.createElement("p");
     p.className = "dz-headline muted";
-    p.textContent = `この時点の県全体：${g.headline}`;
+    p.textContent = `気象庁の見出し${kind ? `（${kind}）` : ""}：${text}`;
     li.append(p);
   }
   return li;
