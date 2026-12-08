@@ -95,6 +95,14 @@ export function buildPopup(feature, km, originLabel, opts = {}) {
     photos.after(btn);
   });
 
+  // 収容人数（市などの公式の数字をそのまま）
+  if (props.capacity) {
+    const parts = [];
+    if (props.capacity.shelter) parts.push(`避難所として 約 ${props.capacity.shelter.toLocaleString()} 人`);
+    if (props.capacity.emergency) parts.push(`避難場所として 約 ${props.capacity.emergency.toLocaleString()} 人`);
+    if (parts.length) box.append(el("p", null, `収容人数（市の算定）：${parts.join("・")}`));
+  }
+
   // 市などの資料にある、その地域だけの項目（attrs/<市区町村コード>_extra.csv）
   if (props.extra?.items?.length) {
     const ex = el("div", "popup-extra");

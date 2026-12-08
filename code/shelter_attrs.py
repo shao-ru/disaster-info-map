@@ -40,6 +40,9 @@ COLUMN_NAMES = {
     "id": "id", "name": "name", "address": "住所",
     "kind": "種類",   # 見るだけの列（make_attrs_template.py が国土地理院のデータから入れる。調査では書かない）
     "tel": "電話",    # 市などの公式の資料にある電話番号（そのまま書く）
+    # 収容人数：市などの公式の資料の数字をそのまま書く（自分で計算しない）
+    "cap_shelter": "避難所_収容人数",          # 指定避難所として、建物の中に受け入れられる人数
+    "cap_emergency": "緊急避難場所_収容人数",  # 指定緊急避難場所として、一時的に逃げ込める人数
     "access": "利用条件", "access_note": "利用条件の説明",
     "elderly": "高齢者", "disabled": "障害者", "infant": "乳幼児・妊産婦", "welfare": "福祉避難所", "pet": "ペット",
     # 災害の列名と順番は、国土地理院の mergeFromCity_2.csv と同じ
@@ -205,11 +208,19 @@ def read_attrs(attrs_dir, ids, errors, warnings=None, kinds=None):
             hazard_note = (r.get("hazard_note") or "").strip()   # 古いファイルには列が無い（無くてもよい）
             source = (r.get("source") or "").strip()
             tel = (r.get("tel") or "").strip()
+            capacity = {}
+            for key, short in (("cap_shelter", "shelter"), ("cap_emergency", "emergency")):
+                v = (r.get(key) or "").replace(",", "").strip()
+                if v.isdigit():
+                    capacity[short] = int(v)
+                elif v:
+                    errors.append(f"{where}：「{COLUMN_NAMES[key]}」は数字（例：1027）か、空にしてください（今は「{v}」）")
             if (values or note or hazard_note) and not source:
                 if warnings is not None:   # 根拠がなくても止めない（注意だけ出す）
                     warnings.append(f"{where}：「根拠」（調べたページの URL や資料名）が空です")
-            if values or note or hazard_note or tel:
+            if values or note or hazard_note or tel or capacity:
                 result[main] = {"values": values, "access_note": note, "hazard_note": hazard_note, "tel": tel,
+                                "capacity": capacity,
                                 "source": source, "by": (r.get("by") or "").strip()}
     return result
 

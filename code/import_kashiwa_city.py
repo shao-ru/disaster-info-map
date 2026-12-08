@@ -6,13 +6,14 @@ import_kashiwa_city.py  -  柏市の公式の避難所一覧を、調査ファ�
       https://www.city.kashiwa.lg.jp/bosaianzen/shiseijoho/jouhoukoukai/opendate/evacuation_space.html
 
 すること（施設名で結びつける。名前がそろわない施設は、何もせずに一覧を出す）：
-  1. attrs/12217.csv の「電話」に、市の一覧の電話番号を入れる（空のときだけ。違う値が書いてあれば知らせる）
+  1. attrs/12217.csv の「電話」「避難所_収容人数」「緊急避難場所_収容人数」に、市の一覧の値をそのまま入れる
+     （空のときだけ。違う値が書いてあれば知らせる）。収容人数は市の算定で、こちらでは計算しない
   2. 市の一覧で「閉館のため使用不可」と書かれた施設は、利用条件・受入れ・災害をすべて「不可」にし、
      利用条件の説明・根拠・memo を書く
   3. attrs/12217_extra.csv（柏市だけの項目）を作り直す：
        地区（コミュニティエリア）、避難所_延床面積(㎡)、緊急避難場所_有効面積(㎡)、土砂災害時の初動開設
      ※ 災害ごとの ○／×／－ は国土地理院のデータと同じなので、取り込まない（● は「初動開設」として残す）
-     ※ 収容人数は取り込まない
+     ※ 収容人数は attrs/12217.csv に入れる（上の 1）
 
 先に make_attrs_template.py 12217 を実行して、「電話」の列があるようにしておきます。
 実行：uv run ./code/import_kashiwa_city.py
@@ -64,12 +65,21 @@ def main():
         if not r:
             unmatched.append(name)
             continue
-        # 1. 電話
-        tel = c["電話"].strip()
-        if tel and not r[COLUMN_NAMES["tel"]].strip():
-            r[COLUMN_NAMES["tel"]] = tel
-        elif tel and r[COLUMN_NAMES["tel"]].strip() != tel:
-            changed.append(f"{name}：電話 {r[COLUMN_NAMES['tel']]}（市の一覧は {tel}）")
+        # 1. 電話・収容人数（市の一覧の値をそのまま）
+        for key, src in (("tel", "電話"), ("cap_shelter", "避難所_収容人数(人)(1人当たり4㎡)"),
+                         ("cap_emergency", "緊急避難場所_収容人数(人)")):
+            v = re.sub(r"\s", "", c.get(src) or "")
+            if key != "tel" and "閉館" in full:
+                v = ""   # 閉館した施設の収容人数は入れない
+            elif key != "tel":
+                v = v.replace(",", "") if v.replace(",", "").isdigit() and v.replace(",", "") != "0" else ""
+            col = COLUMN_NAMES[key]
+            if col not in columns:
+                raise SystemExit(f"attrs/12217.csv に「{col}」の列がありません。先に make_attrs_template.py 12217 を実行してください")
+            if v and not r[col].strip():
+                r[col] = v
+            elif v and r[col].strip() != v:
+                changed.append(f"{name}：{col} {r[col]}（市の一覧は {v}）")
         # 2. 閉館
         if "閉館" in full:
             why = re.sub(r"^※", "", full.split("\n", 1)[1].strip()) if "\n" in full else "閉館"
@@ -98,7 +108,9 @@ def main():
                            lineterminator="\n")
         w.writeheader()
         w.writerows(sorted(extra, key=lambda e: e["id"]))
-    print(f"市の一覧 {len(city)} 施設 → 結びついた {len(extra)}、電話 {sum(1 for r in rows if r[COLUMN_NAMES['tel']])} 件")
+    count = {k: sum(1 for r in rows if r[COLUMN_NAMES[k]]) for k in ("tel", "cap_shelter", "cap_emergency")}
+    print(f"市の一覧 {len(city)} 施設 → 結びついた {len(extra)}。電話 {count['tel']}・避難所の収容人数 {count['cap_shelter']}"
+          f"・緊急避難場所の収容人数 {count['cap_emergency']} 件")
     for m in unmatched:
         print(f"   名前がそろわない：{m}")
     for m in changed:

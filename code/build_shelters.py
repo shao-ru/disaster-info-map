@@ -177,6 +177,8 @@ def add_attrs(facilities, survey, extra):
             f["hazardNote"] = s["hazard_note"]
         if (s or {}).get("tel"):
             f["tel"] = s["tel"]
+        if (s or {}).get("capacity"):
+            f["capacity"] = s["capacity"]
         if s and (s["values"] or s["access_note"] or s["hazard_note"]):
             f["survey"] = {"source": s["source"], "by": s["by"]}
         if f["id"] in extra:
