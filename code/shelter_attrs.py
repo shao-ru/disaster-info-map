@@ -38,6 +38,7 @@ KEYS = ["access", *PEOPLE, *HAZARDS]
 # attrs/*.csv の列名（日本語） ← プログラムの中の名前（GeoJSON・アプリでは英語の名前を使う）
 COLUMN_NAMES = {
     "id": "id", "name": "name", "address": "住所",
+    "kind": "種類",   # 見るだけの列（make_attrs_template.py が国土地理院のデータから入れる。調査では書かない）
     "access": "利用条件", "access_note": "利用条件の説明",
     "elderly": "高齢者", "disabled": "障害者", "infant": "乳幼児・妊産婦", "welfare": "福祉避難所", "pet": "ペット",
     # 災害の列名と順番は、国土地理院の mergeFromCity_2.csv と同じ
@@ -47,6 +48,12 @@ COLUMN_NAMES = {
     "source": "根拠", "by": "調査者", "memo": "memo",
 }
 ATTR_COLUMNS = list(COLUMN_NAMES.values())
+
+
+def kind_label(shelter, emergency):
+    """attrs/*.csv の「種類」の列に入れる文字（国土地理院の 2 つの一覧のどちらに載っているか）"""
+    return "・".join(k for k, on in (("指定避難所", shelter), ("指定緊急避難場所", emergency)) if on)
+
 OK, COND, NG = "可", "条件付き", "不可"
 # attrs/*.csv に書ける値（同じ意味の書き方もいくつか受け付ける）
 VALUES = {"可": OK, "○": OK, "〇": OK,
@@ -140,12 +147,13 @@ def auto_attrs(target, notes, designated):
 
 
 # ------------------------------------------------------------------ 調査の結果（attrs/*.csv）
-def read_attrs(attrs_dir, ids, errors, warnings=None):
+def read_attrs(attrs_dir, ids, errors, warnings=None, kinds=None):
     """
     attrs/<市区町村コード>.csv を読む。
       ids      : {共通ID: 施設の代表 ID}（施設のどちらの共通ID で書いてもよい）
       errors   : まちがい（あると止まる）を入れるリスト
       warnings : 注意（止まらない。例：根拠が空）を入れるリスト
+      kinds    : 渡すと、{代表 ID: (「種類」の列の値, 場所)} を入れる（古くなっていないかの確認用）
     戻り値 : {代表 ID: {"values": {項目: 値 or None}, "access_note": …, "source": …, "by": …}}
     """
     result = {}
@@ -174,6 +182,8 @@ def read_attrs(attrs_dir, ids, errors, warnings=None):
             if fid[1:6] != path.stem:
                 errors.append(f"{where}：共通ID「{fid}」はこのファイル（{path.stem}）の市区町村ではありません")
             main = ids[fid]
+            if kinds is not None and COLUMN_NAMES["kind"] in row:
+                kinds[main] = ((r.get("kind") or "").strip(), where)
             if main in result:
                 errors.append(f"{where}：同じ施設（{main}）がすでに書かれています")
                 continue

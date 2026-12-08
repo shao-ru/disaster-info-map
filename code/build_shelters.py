@@ -42,7 +42,7 @@ import shutil
 import sys
 import unicodedata
 
-from shelter_attrs import COND, KEYS as ATTR_KEYS, NG, OK, auto_attrs, merge, read_attrs
+from shelter_attrs import COND, KEYS as ATTR_KEYS, NG, OK, auto_attrs, kind_label, merge, read_attrs
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -232,7 +232,14 @@ def main():
     facilities = build(rows1, rows2)
     idmap = {cid: f["id"] for f in facilities for cid in f["ids"]}
     warnings = []
-    survey = read_attrs(ATTRS_DIR, idmap, errors, warnings) if ATTRS_DIR.exists() else {}
+    kinds = {}
+    survey = read_attrs(ATTRS_DIR, idmap, errors, warnings, kinds) if ATTRS_DIR.exists() else {}
+    # 「種類」の列（見るだけ）が、国土地理院のデータと合っているか
+    by_id = {f["id"]: f for f in facilities}
+    stale = [where for fid, (v, where) in kinds.items() if v != kind_label(by_id[fid]["shelter"], by_id[fid]["emergency"])]
+    if stale:
+        warnings.append(f"「種類」の列が国土地理院のデータと合いません（{len(stale)} 行、例：{stale[0]}）。"
+                        "make_attrs_template.py をもう一度実行すると直ります")
     if errors:
         print(f"❌ エラー {len(errors)} 件。何も書き換えていません。直してからもう一度実行してください。")
         for e in errors[:30]:
