@@ -2,7 +2,7 @@
 //
 // データ：data/static/medical/{hospitals,aed}.geojson と meta.json（code/build_medical.py で作る）
 //   病院・診療所：厚生労働省「医療情報ネットのオープンデータ」（全国。対象地域の中だけ）
-//   AED　　　　：埼玉県 GIS「AED設置施設」（埼玉県の中だけ。千葉県はまだ無い）
+//   AED　　　　：埼玉県 GIS「AED設置施設」＋柏市「AED設置場所」（柏市は施設名から位置を求めたもの。ほかの千葉県はまだ無い）
 // 画面：「地図に重ねる情報」に 2 項目。最初は表示しない。チェックを入れたときに読み込む
 //       点は検索範囲（紫の線の中）だけ出す。範囲が変わったら setArea(area) で出し直す
 
@@ -148,6 +148,13 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
   aed.body.append(aLegend,
     el("p", "layer-note", "設置者が任意で届け出たもので、実際とは違う場合があります。使える日・時間は点を押すと見られます。"),
     sourceNote(a));
+  if (a.kashiwa) {
+    aed.body.append(
+      el("p", "layer-note", "柏市の AED は、市の一覧（施設名だけで、住所や位置が無い）を、位置の分かる市や国の公開データと"
+        + "施設名で結びつけて載せています。位置がずれていたり、載っていない AED があったりする場合があります"
+        + `（市の一覧 ${a.kashiwa.total} 施設のうち ${a.kashiwa.count} 施設。名前で結びつけられなかった施設は載せていません）。`),
+      sourceNote(a.kashiwa, "柏市分の"));
+  }
   aed.check.addEventListener("change", async () => {
     const on = aed.check.checked;
     if (on) {
@@ -164,7 +171,7 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
         map.on("click", "aed", (e) => {
           const p = e.features[0].properties;
           popup(e, popupBody([["設置場所", p.place], ["住所", p.addr], ["使える日", p.days], ["使える時間", p.hours],
-            ["パッド", p.pad]], p.name, "AED"));
+            ["パッド", p.pad], ["位置", p.loc && `${p.loc}（ずれていることがあります）`]], p.name, "AED"));
         });
         pointer("aed");
       });

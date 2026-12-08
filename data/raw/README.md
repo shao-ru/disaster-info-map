@@ -13,7 +13,7 @@
 | `洪水浸水想定区域データ/洪水浸水想定区域（河川単位）/` | 洪水浸水想定区域 A31a（2025 年度、埼玉県） | [国土数値情報](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A31a-2025.html) | （これから） |
 | `気象データ/` | 船橋の時別値（2024〜2026 年） | [気象庁 過去の気象データ・ダウンロード](https://www.data.jma.go.jp/risk/obsdl/) | （これから） |
 | `医療機関/` | 医療情報ネットのオープンデータ 病院・診療所（施設票）2026-06-01 時点、全国（`01-1_hospital_facility_info.zip`・`02-1_clinic_facility_info.zip`） | [厚生労働省](https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/newpage_43373.html) | `code/build_medical.py` |
-| `AED/` | `saitama_aed.geojson`：埼玉県 GIS「AED設置施設」（スクリプトが取得）。`kashiwa_aed_*.csv`：柏市「AED設置場所」（座標なし、未使用） | [埼玉県GIS](https://portal-pref-saitama.hub.arcgis.com/datasets/63cb7f3658e34b46b70e65d47d606f10)・[柏市](https://www.city.kashiwa.lg.jp/kyukyu/shiseijoho/jouhoukoukai/opendate/aed.html) | `code/build_medical.py` |
+| `AED/` | `saitama_aed.geojson`：埼玉県 GIS「AED設置施設」（スクリプトが取得）。`kashiwa/`：柏市「AED設置場所」`kashiwa_aed.csv`（座標なし）と、位置を付けるための `childsupport.csv`（子育て支援施設）・`public_facility.csv`（公共施設一覧）・`mymap_kyukyu.kmz`（消防・救急救命マップ、[KML](https://www.google.com/maps/d/kml?mid=12zvTRb-251WGmFA6DyEwVafMdhM)）。`geocode_cache.json`・`unmatched.csv` はスクリプトが作る | [埼玉県GIS](https://portal-pref-saitama.hub.arcgis.com/datasets/63cb7f3658e34b46b70e65d47d606f10)・[柏市](https://www.city.kashiwa.lg.jp/kyukyu/shiseijoho/jouhoukoukai/opendate/aed.html) | `code/build_medical.py` |
 | `amedas/` | `code/amedas_rain.py history` で取得した降水量 | [気象庁 過去の気象データ検索](https://www.data.jma.go.jp/stats/etrn/) | `code/amedas_rain.py` |
 
 ファイルを追加・削除したら、次を実行して下の一覧を更新してください。

@@ -9,10 +9,17 @@
     "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/newpage_43373.html"
   },
   "aed": {
-    "count": 2410,
+    "count": 2780,
     "date": "2026-12-08",
     "source": "「AED設置施設」（埼玉県GIS オープンデータカタログ）を加工して作成",
-    "url": "https://portal-pref-saitama.hub.arcgis.com/datasets/63cb7f3658e34b46b70e65d47d606f10"
+    "url": "https://portal-pref-saitama.hub.arcgis.com/datasets/63cb7f3658e34b46b70e65d47d606f10",
+    "kashiwa": {
+      "source": "柏市オープンデータ「AED設置場所」を加工して作成",
+      "url": "https://www.city.kashiwa.lg.jp/kyukyu/shiseijoho/jouhoukoukai/opendate/aed.html",
+      "count": 370,
+      "total": 491,
+      "date": "2026-12-08"
+    }
   },
   "radiusKm": 25
 }

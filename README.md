@@ -36,6 +36,7 @@ uv run ./code/serve.py
 - 天気予報：[Open-Meteo](https://open-meteo.com/)（CC BY 4.0）
 - 病院・診療所：[厚生労働省「医療情報ネットのオープンデータ」](https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/newpage_43373.html)を加工して作成
 - AED（埼玉県）：[「AED設置施設」（埼玉県GIS オープンデータカタログ）](https://portal-pref-saitama.hub.arcgis.com/datasets/63cb7f3658e34b46b70e65d47d606f10)を加工して作成
+- AED（柏市）：[柏市オープンデータ「AED設置場所」](https://www.city.kashiwa.lg.jp/kyukyu/shiseijoho/jouhoukoukai/opendate/aed.html)を加工して作成（施設名だけのため、名前で結びつけて位置を付けた。位置がずれていたり、載っていない AED がある）
 
 全体の一覧（ライセンス・取り方つき）は [doc/データの出典.md](doc/データの出典.md) を見てください。
 
