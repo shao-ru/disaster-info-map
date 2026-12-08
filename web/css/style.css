@@ -79,6 +79,9 @@ body {
 .popup h3 { font-size: 15px; margin: 0 0 6px; }
 .popup p { margin: 4px 0; font-size: 13px; }
 .popup .popup-id { font-size: 11px; color: #8a929a; user-select: all; }
+.popup .popup-extra dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 2px 0; font-size: 12px; }
+.popup .popup-extra dt { color: #5a636b; }
+.popup .popup-extra dd { margin: 0; }
 .badges { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px; }
 .badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; }
 .badge-shelter { background: #e7f3e9; color: #1d6b2f; }

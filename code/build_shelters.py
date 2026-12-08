@@ -42,7 +42,7 @@ import shutil
 import sys
 import unicodedata
 
-from shelter_attrs import COND, KEYS as ATTR_KEYS, NG, OK, auto_attrs, merge, read_attrs
+from shelter_attrs import COND, KEYS as ATTR_KEYS, NG, OK, auto_attrs, kind_label, merge, read_attrs, read_extra
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -164,7 +164,7 @@ def build(rows1, rows2):
     return facilities
 
 
-def add_attrs(facilities, survey):
+def add_attrs(facilities, survey, extra):
     """利用条件・受入れ・災害ごとの可否を決める（自動の推定 → 調査の結果で上書き）"""
     for f in facilities:
         values, src = auto_attrs(f["target"], f["_remarks"], f["_designated"])
@@ -175,8 +175,14 @@ def add_attrs(facilities, survey):
             f["accessNote"] = note
         if (s or {}).get("hazard_note"):
             f["hazardNote"] = s["hazard_note"]
-        if s:
+        if (s or {}).get("tel"):
+            f["tel"] = s["tel"]
+        if (s or {}).get("capacity"):
+            f["capacity"] = s["capacity"]
+        if s and (s["values"] or s["access_note"] or s["hazard_note"]):
             f["survey"] = {"source": s["source"], "by": s["by"]}
+        if f["id"] in extra:
+            f["extra"] = extra[f["id"]]
 
 
 def to_feature(f):
@@ -232,7 +238,15 @@ def main():
     facilities = build(rows1, rows2)
     idmap = {cid: f["id"] for f in facilities for cid in f["ids"]}
     warnings = []
-    survey = read_attrs(ATTRS_DIR, idmap, errors, warnings) if ATTRS_DIR.exists() else {}
+    kinds = {}
+    extra = read_extra(ATTRS_DIR, idmap, errors) if ATTRS_DIR.exists() else {}
+    survey = read_attrs(ATTRS_DIR, idmap, errors, warnings, kinds) if ATTRS_DIR.exists() else {}
+    # 「種類」の列（見るだけ）が、国土地理院のデータと合っているか
+    by_id = {f["id"]: f for f in facilities}
+    stale = [where for fid, (v, where) in kinds.items() if v != kind_label(by_id[fid]["shelter"], by_id[fid]["emergency"])]
+    if stale:
+        warnings.append(f"「種類」の列が国土地理院のデータと合いません（{len(stale)} 行、例：{stale[0]}）。"
+                        "make_attrs_template.py をもう一度実行すると直ります")
     if errors:
         print(f"❌ エラー {len(errors)} 件。何も書き換えていません。直してからもう一度実行してください。")
         for e in errors[:30]:
@@ -244,7 +258,7 @@ def main():
             print(f"   {w}")
         if len(warnings) > 30:
             print(f"   …ほか {len(warnings) - 30} 件")
-    add_attrs(facilities, survey)
+    add_attrs(facilities, survey, extra)
     both = sum(1 for f in facilities if f["shelter"] and f["emergency"])
     print(f"指定避難所 {len(rows1)} 行・指定緊急避難場所 {len(rows2)} 行 → {len(facilities)} 施設（両方に指定 {both}）")
 

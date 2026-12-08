@@ -7,6 +7,7 @@
 | フォルダー | データ | 出典 | 使うスクリプト |
 |---|---|---|---|
 | `避難所/` | 指定緊急避難場所（mergeFromCity_2）・指定避難所（mergeFromCity_1）、全国 | [国土地理院](https://www.gsi.go.jp/bousaichiri/hinanbasho.html) | `code/build_shelters.py --init`（最初の 1 回だけ。以後は data/static/shelters/*_refine.csv を直す） |
+| `shelters/kashiwa/` | 柏市オープンデータ「指定緊急避難場所・指定避難所一覧」`evacuation_space.csv`（電話・地区・面積・閉館の情報） | [柏市](https://www.city.kashiwa.lg.jp/bosaianzen/shiseijoho/jouhoukoukai/opendate/evacuation_space.html) | `code/import_kashiwa_city.py` |
 | `admin_map/` | 2020 年国勢調査 小地域（町丁・字等）境界、Shapefile（世界測地系・緯度経度）、都道府県ごと `A002005212020DDSWC{01〜47}.zip` | [e-Stat 統計GIS「境界データ」](https://www.e-stat.go.jp/gis) | `code/build_boundaries.py` |
 | `洪水浸水想定区域データ/洪水浸水想定区域（1次メッシュ単位）/` | 洪水浸水想定区域 A31b（2025 年度、1 次メッシュ 5339・5340・5439・5440、GeoJSON） | [国土数値情報](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A31b-2025.html) | `code/build_flood.py` |
 | `洪水浸水想定区域データ/洪水浸水想定区域（河川単位）/` | 洪水浸水想定区域 A31a（2025 年度、埼玉県） | [国土数値情報](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A31a-2025.html) | （これから） |
