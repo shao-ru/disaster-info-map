@@ -13,7 +13,11 @@
   埼玉県 GIS「AED設置施設」（ネットから取得し、data/raw/AED/saitama_aed.geojson に保存）
       https://portal-pref-saitama.hub.arcgis.com/datasets/63cb7f3658e34b46b70e65d47d606f10
       埼玉県オープンデータ利用規約を準用（PDL1.0）
-      ※ 千葉県（柏市など）の AED は、座標つきの公開データが見つからないため、まだ入れていない
+  柏市「AED設置場所」（data/raw/AED/kashiwa/。施設名だけで位置が無いので、code/kashiwa_aed.py で
+      名前のそろう公開データと結びつけ、位置が決まったものだけ入れる。決まらなかったものは
+      data/raw/AED/kashiwa/unmatched.csv）
+      https://www.city.kashiwa.lg.jp/kyukyu/shiseijoho/jouhoukoukai/opendate/aed.html
+      ※ ほかの千葉県の市の AED は、まだ入れていない
 
 出力：
   data/static/medical/hospitals.geojson   病院・診療所（対象範囲の中だけ）
@@ -37,6 +41,9 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kashiwa_aed  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "static" / "medical"
@@ -45,6 +52,7 @@ CENTER = (139.976, 35.868)   # config.js の areaCenter（経度, 緯度）
 RADIUS_KM = 25               # config.js の areaRadiusKm と同じ
 
 MHLW_DATE = "2026-06-01"     # 医療情報ネットのデータの時点（ファイル名の日付）
+KASHIWA_AED_DATE = "2026-12-08"  # 柏市「AED設置場所」を取ってきた日
 AED_URL = ("https://services9.arcgis.com/n65w8AXGaYPTqFYI/arcgis/rest/services/"
            "AED_setting_facilities/FeatureServer/0/query")
 
@@ -141,6 +149,10 @@ def main():
     if not offline:
         fetch_saitama_aed()
     aed, fetched = read_aed(aed_path)
+    kashiwa, kstat = [], {}
+    if (RAW / "AED" / "kashiwa" / "kashiwa_aed.csv").exists():
+        kashiwa, kstat = kashiwa_aed.build(RAW / "AED" / "kashiwa", ROOT / "data/static/shelters/12.geojson", hospitals)
+        aed += kashiwa
 
     OUT.mkdir(parents=True, exist_ok=True)
     for name, feats in [("hospitals", hospitals), ("aed", aed)]:
@@ -159,12 +171,16 @@ def main():
             "date": fetched,
             "source": "「AED設置施設」（埼玉県GIS オープンデータカタログ）を加工して作成",
             "url": "https://portal-pref-saitama.hub.arcgis.com/datasets/63cb7f3658e34b46b70e65d47d606f10",
+            "kashiwa": {**kashiwa_aed.AED_SOURCE, "count": len(kashiwa), "total": sum(s["施設"] for s in kstat.values()),
+                        "date": KASHIWA_AED_DATE},
         },
         "radiusKm": RADIUS_KM,
     }
     (OUT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"病院 {meta['hospitals']['count']['病院']}・診療所 {meta['hospitals']['count']['診療所']}・AED {len(aed)} 件"
           f" → {OUT.relative_to(ROOT)}")
+    for kubun, s in kstat.items():
+        print(f"   柏市 AED {kubun}：{s['施設']} 施設（{s['台']} 台）のうち {s['地図に載せた施設']} 施設（{s['地図に載せた台']} 台）を地図に載せた")
 
 
 if __name__ == "__main__":
