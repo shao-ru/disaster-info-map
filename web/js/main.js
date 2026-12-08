@@ -26,6 +26,7 @@ import { matchesConditions } from "./student/conditions.js";
 import { setupContributors } from "./contributors.js";
 import { setupFlood } from "./flood.js";
 import { setupWeather } from "./weather.js";
+import { setupMedical } from "./medical.js";
 import { setupDisaster, showDisaster } from "./disaster.js";
 import { setupLocation, searchPlaces } from "./locate.js";
 
@@ -128,6 +129,7 @@ map.on("load", async () => {
   // 地図に重ねる情報：洪水の浸水深（検索範囲より下に入れる）と気象観測所
   setupFlood(map, $("flood-box"), "area-fill");
   setupWeather(map, $("weather-box"), $("weather-dialog"));
+  setupMedical(map, $("hospital-box"), $("aed-box"), "shelters");
   setupDisaster(map);
 
   try {

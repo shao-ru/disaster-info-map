@@ -5,6 +5,7 @@
 // 画面：「地図に重ねる情報」の欄に、表示の切り替え・濃さ・凡例を出す
 
 import { CONFIG } from "./config.js";
+import { layerItem } from "./layer-ui.js";
 
 function el(tag, className, text) {
   const e = document.createElement(tag);
@@ -62,14 +63,7 @@ export async function setupFlood(map, box, beforeId) {
   }, beforeId);
 
   // ---- 画面の欄
-  box.textContent = "";
-  const head = el("label", "layer-head");
-  const check = el("input");
-  check.type = "checkbox";
-  check.checked = CONFIG.flood.visible;
-  head.append(check, el("span", null, `洪水の浸水深（${meta.name.replace(/^.*（|）$/g, "")}）`));
-
-  const body = el("div", "layer-body");
+  const { check, body } = layerItem(box, `洪水の浸水深（${meta.name.replace(/^.*（|）$/g, "")}）`, CONFIG.flood.visible);
   const opacity = el("label", "layer-opacity");
   const range = el("input");
   Object.assign(range, { type: "range", min: "0.2", max: "1", step: "0.1", value: String(CONFIG.flood.opacity) });
@@ -88,12 +82,9 @@ export async function setupFlood(map, box, beforeId) {
     `表示範囲：${area}とその周辺。川が氾濫したときに想定される浸水の深さです（内水氾濫・高潮は含みません）。` +
     `出典：${meta.source}`);
   body.append(opacity, legend, note);
-  body.hidden = !check.checked;
-  box.append(head, body);
 
   check.addEventListener("change", () => {
     map.setLayoutProperty("flood", "visibility", check.checked ? "visible" : "none");
-    body.hidden = !check.checked;
   });
   range.addEventListener("input", () => map.setPaintProperty("flood", "raster-opacity", Number(range.value)));
 }

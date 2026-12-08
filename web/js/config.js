@@ -46,6 +46,13 @@ export const CONFIG = {
     refreshMinutes: 60,   // 予報を読み直す間隔（分）
   },
 
+  // 病院・診療所と AED（code/build_medical.py で作る）。js/medical.js
+  medical: {
+    metaUrl: "../data/static/medical/meta.json",
+    hospitalsUrl: "../data/static/medical/hospitals.geojson",
+    aedUrl: "../data/static/medical/aed.geojson",
+  },
+
   // 気象警報・注意報の記録（code/jma_warnings.py が毎日作る。埼玉県・千葉県）
   warnings: {
     metaUrl: "../data/static/warnings/meta.json",

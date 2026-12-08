@@ -14,6 +14,7 @@
 
 import { CONFIG } from "./config.js";
 import { loadForecasts, current, forecastBlock } from "./forecast.js";
+import { layerItem } from "./layer-ui.js";
 
 const JMA = CONFIG.weather.jmaUrl;
 
@@ -92,13 +93,7 @@ export async function setupWeather(map, box, dialog) {
   const state = { visible: CONFIG.weather.visible, timer: null, latest: null, values: {}, markers: [], forecasts: {} };
 
   // ---- 欄
-  box.textContent = "";
-  const head = el("label", "layer-head");
-  const check = el("input");
-  check.type = "checkbox";
-  check.checked = state.visible;
-  head.append(check, el("span", null, `気象観測所（${stations.features.length} 地点）`));
-  const body = el("div", "layer-body");
+  const { check, body } = layerItem(box, `気象観測所（${stations.features.length} 地点）`, state.visible);
   const status = el("p", "wx-status");
   status.setAttribute("role", "status");
   const reload = el("button", "wx-reload", "今すぐ更新");
@@ -112,8 +107,6 @@ export async function setupWeather(map, box, dialog) {
   }
   body.append(status, reload, legend,
     el("p", "layer-note", "札を押すと、直近 24 時間と過去の記録のグラフが見られます。出典：気象庁"));
-  body.hidden = !state.visible;
-  box.append(head, body);
 
   // ---- 地図の札（観測所の数は少ないので、HTML のマーカーで出す）
   for (const f of stations.features) {
@@ -199,7 +192,6 @@ export async function setupWeather(map, box, dialog) {
 
   function show(on) {
     state.visible = on;
-    body.hidden = !on;
     for (const { marker } of state.markers) on ? marker.addTo(map) : marker.remove();
     clearInterval(state.timer);
     state.timer = null;

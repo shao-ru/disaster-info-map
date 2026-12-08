@@ -1,0 +1,18 @@
+{
+  "hospitals": {
+    "count": {
+      "病院": 360,
+      "診療所": 4345
+    },
+    "date": "2026-06-01",
+    "source": "厚生労働省「医療情報ネットのオープンデータ」（施設票）を加工して作成",
+    "url": "https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/newpage_43373.html"
+  },
+  "aed": {
+    "count": 2410,
+    "date": "2026-12-08",
+    "source": "「AED設置施設」（埼玉県GIS オープンデータカタログ）を加工して作成",
+    "url": "https://portal-pref-saitama.hub.arcgis.com/datasets/63cb7f3658e34b46b70e65d47d606f10"
+  },
+  "radiusKm": 25
+}

@@ -184,8 +184,18 @@ body {
 .layers-box summary { font-size: 14px; cursor: pointer; }
 .layer-item { margin-top: 6px; }
 .layer-item + .layer-item { border-top: 1px solid var(--line); padding-top: 6px; }
-.layer-head { display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.layer-row { display: flex; align-items: center; gap: 4px; }
+.layer-head { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
+.layer-toggle { flex: none; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--muted); }
+.layer-toggle::before { content: "▾"; display: inline-block; font-size: 14px; transition: transform .15s; }
+.layer-toggle[aria-expanded="false"]::before { transform: rotate(-90deg); }
+.layer-toggle:hover { background: var(--line); }
 .layer-body { margin: 4px 0 2px 22px; }
+.layer-opt { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.flood-legend .swatch.dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .2); }
+.med-popup h3 { font-size: 14px; margin: 2px 0 4px; }
+.med-popup p { font-size: 12px; margin: 2px 0; }
+.med-kind { font-size: 11px; color: #fff; background: #7b3fa0; border-radius: 4px; padding: 1px 6px; }
 .layer-opacity { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .layer-opacity input { flex: 1; max-width: 160px; }
 .layer-note { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 4px 0 0; }
