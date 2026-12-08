@@ -13,6 +13,7 @@ shelter_attrs.py  -  避難所の「利用条件・受入れ・災害ごとの�
     flood（洪水）　landslide（崖崩れ、土石流及び地滑り）　surge（高潮）　quake（地震）
     tsunami（津波）　fire（大規模な火事）　inland（内水氾濫）　volcano（火山現象）
     ※ 災害の列名と順番は、国土地理院の mergeFromCity_2.csv と同じ
+    hazard_note（災害の条件）　災害で「条件付き」にしたときの中身（例：洪水は 2 階以上、土砂災害は校舎のみ）
 
 ■ 値の決め方（上ほど優先）
     ① 調査：data/static/shelters/attrs/<市区町村コード>.csv に書いた値（人が調べたもの）
@@ -42,6 +43,7 @@ COLUMN_NAMES = {
     # 災害の列名と順番は、国土地理院の mergeFromCity_2.csv と同じ
     "flood": "洪水", "landslide": "崖崩れ、土石流及び地滑り", "surge": "高潮", "quake": "地震",
     "tsunami": "津波", "fire": "大規模な火事", "inland": "内水氾濫", "volcano": "火山現象",
+    "hazard_note": "災害の条件",
     "source": "根拠", "by": "調査者", "memo": "memo",
 }
 ATTR_COLUMNS = list(COLUMN_NAMES.values())
@@ -187,13 +189,14 @@ def read_attrs(attrs_dir, ids, errors, warnings=None):
                 else:
                     errors.append(f"{where}：「{COLUMN_NAMES[key]}」は 可・条件付き・不可 のどれかか、空にしてください（今は「{v}」）")
             note = (r.get("access_note") or "").strip()
+            hazard_note = (r.get("hazard_note") or "").strip()   # 古いファイルには列が無い（無くてもよい）
             source = (r.get("source") or "").strip()
-            if (values or note) and not source:
+            if (values or note or hazard_note) and not source:
                 if warnings is not None:   # 根拠がなくても止めない（注意だけ出す）
                     warnings.append(f"{where}：「根拠」（調べたページの URL や資料名）が空です")
-            if values or note:
-                result[main] = {"values": values, "access_note": note, "source": source,
-                                "by": (r.get("by") or "").strip()}
+            if values or note or hazard_note:
+                result[main] = {"values": values, "access_note": note, "hazard_note": hazard_note,
+                                "source": source, "by": (r.get("by") or "").strip()}
     return result
 
 

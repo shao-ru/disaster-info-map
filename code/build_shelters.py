@@ -173,6 +173,8 @@ def add_attrs(facilities, survey):
         note = (s or {}).get("access_note") or (f["target"] if f["attrs"].get("access") == COND else "")
         if note:
             f["accessNote"] = note
+        if (s or {}).get("hazard_note"):
+            f["hazardNote"] = s["hazard_note"]
         if s:
             f["survey"] = {"source": s["source"], "by": s["by"]}
 

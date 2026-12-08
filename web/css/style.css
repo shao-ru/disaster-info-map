@@ -97,6 +97,7 @@ body {
 .mark-ng { background: #f3f4f5; color: #8a929a; }
 .mark-unknown { color: #8a929a; border-style: dashed; }
 .mark-survey { border: 1.5px solid currentColor; font-weight: 600; }
+.popup .hazard-note { font-size: 12px; margin: 2px 0 4px; color: #8a4b0f; }
 .popup .marks-legend { font-size: 11px; color: var(--muted); }
 .photos { display: flex; gap: 4px; flex-wrap: wrap; margin: 6px 0; }
 .photos img { width: 84px; height: 64px; object-fit: cover; border-radius: 4px; display: block; }

@@ -58,6 +58,7 @@ export function buildPopup(feature, km, originLabel, opts = {}) {
 
   box.append(accessLine(props, attrs));
   box.append(el("p", "marks-title", "災害"), marks(props, attrs, HAZARD_KEYS, CONFIG.hazardLabels));
+  if (props.hazardNote) box.append(el("p", "hazard-note", `△ の条件：${props.hazardNote}`));
   box.append(el("p", "marks-title", "受入れ"), marks(props, attrs, POPUP_PEOPLE, CONFIG.peopleLabels));
   box.append(el("p", "marks-legend", "○ 可　△ 条件付き　× 不可　？ 不明　（太字の枠：調査で確認）"));
 
