@@ -33,6 +33,11 @@ uv run ./code/serve.py
 - 洪水の浸水深：[国土数値情報「洪水浸水想定区域（1次メッシュ単位）」（国土交通省）](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-A31b-2025.html)を加工して作成
 - 気象観測所・雨量など：[気象庁](https://www.jma.go.jp/)（アメダスの観測値、[過去の気象データ検索](https://www.data.jma.go.jp/stats/etrn/)）
 - 背景地図：[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)
+- 天気予報：[Open-Meteo](https://open-meteo.com/)（CC BY 4.0）
+- 病院・診療所：[厚生労働省「医療情報ネットのオープンデータ」](https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/iryou/newpage_43373.html)を加工して作成
+- AED（埼玉県）：[「AED設置施設」（埼玉県GIS オープンデータカタログ）](https://portal-pref-saitama.hub.arcgis.com/datasets/63cb7f3658e34b46b70e65d47d606f10)を加工して作成
+
+全体の一覧（ライセンス・取り方つき）は [doc/データの出典.md](doc/データの出典.md) を見てください。
 
 このアプリの情報は参考用です。実際の避難は、お住まいの市区町村の情報と現地の状況に従ってください。
 
