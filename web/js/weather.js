@@ -45,6 +45,14 @@ const HISTORY = [
   { id: "wind_avg", cols: ["wind_avg"], label: "平均風速", unit: "m/s", type: "line", agg: "mean", colors: ["#5f6b73"] },
   { id: "humidity", cols: ["humidity"], label: "湿度（平均）", unit: "%", type: "line", agg: "mean", colors: ["#46a0a0"] },
 ];
+// 雨の強さ（1 時間の雨量）：気象庁「雨の強さと降り方」の区分。雨量の棒をこの色で塗る
+//   警報・注意報の基準ではない（大雨警報などは雨量そのものではなく、土壌雨量指数などで決まる）
+const INTENSITY = [
+  [80, "猛烈な雨", "#b40068"], [50, "非常に激しい雨", "#ff2800"], [30, "激しい雨", "#ff9900"],
+  [20, "強い雨", "#e6c200"], [0, "", "#2f7fd8"],
+];
+const intensity = (mm) => INTENSITY.find(([min]) => (mm ?? 0) >= min);
+
 const PERIODS = [[30, "直近 30 日"], [90, "直近 90 日"], [365, "直近 1 年"], [0, "全期間"]];
 
 function el(tag, className, text) {
@@ -250,8 +258,18 @@ function openStation(dialog, p, state) {
   const canvas = el("canvas");
   box.append(canvas);
   const summary = el("p", "wx-summary");
+  // 雨の強さの凡例（降水量のグラフのときだけ出す）
+  const legend = el("div", "wx-legend wx-intensity");
+  legend.append(el("span", "muted", "棒の色＝1 時間の雨の強さ："));
+  for (const [min, name, color] of [...INTENSITY].reverse()) {
+    const s = el("span", "wx-chip", min ? `${name}（${min} mm 以上）` : "20 mm 未満");
+    Object.assign(s.style, { background: color, color: min >= 50 || !min ? "#fff" : "#000" });
+    legend.append(s);
+  }
+  legend.append(el("span", "muted", "区分は気象庁「雨の強さと降り方」。警報・注意報の基準とは別です。"));
+  legend.hidden = true;
   const source = el("p", "notice", "出典：気象庁（直近 24 時間はアメダスのリアルタイムの値、過去の記録は「過去の気象データ検索」の値）。");
-  body.append(sub, fcBox, tabs, controls, msg, box, summary, source);
+  body.append(sub, fcBox, tabs, controls, msg, box, legend, summary, source);
 
   let mode = "recent";
   let recent = null;    // { labels, series: {key: [...]}, error }
@@ -264,6 +282,7 @@ function openStation(dialog, p, state) {
     msg.textContent = "読み込み中…";
     msg.className = "wx-msg";
     summary.textContent = "";
+    legend.hidden = true;
     if (typeof Chart === "undefined") {
       msg.textContent = "グラフの部品（Chart.js）を読み込めませんでした。ネットワークを確かめてください。";
       msg.className = "wx-msg wx-msg-ng";
@@ -277,7 +296,14 @@ function openStation(dialog, p, state) {
       const it = items.find((x) => x.id === elemSel.value) || items[0];
       if (!it) return fail("この観測所の直近のデータがありません。");
       msg.textContent = recent.partial ? "一部の時間のデータを読み込めませんでした。" : "";
-      draw(it.type, recent.labels, [{ label: it.label, data: recent.series[it.key], color: it.color }], it.unit);
+      const set = { label: it.label, data: recent.series[it.key], color: it.color };
+      // 降水量：その時点までの 1 時間（10 分 × 6）の合計で、棒の色を雨の強さに合わせる
+      if (it.id === "precip") {
+        const d = set.data;
+        withIntensity(set, d.map((_, i) => d.slice(Math.max(0, i - 5), i + 1).reduce((a, v) => a + (v ?? 0), 0)),
+          "その時点までの 1 時間の雨量");
+      }
+      draw(it.type, recent.labels, [set], it.unit);
       summary.textContent = summarize(it, recent.labels, [recent.series[it.key]]);
     } else {
       history ??= await loadHistory(p.code);
@@ -293,10 +319,25 @@ function openStation(dialog, p, state) {
         data: rows.map((r) => (r[c] === "" ? null : Number(r[c]))),
         color: it.colors[it.cols.indexOf(c)] || it.colors[i],
       }));
+      // 降水量（日合計・最大 1 時間）：その日の最大 1 時間降水量で、棒の色を雨の強さに合わせる
+      if ((it.id === "precip" || it.id === "precip_max1h") && history.cols.includes("precip_max1h")) {
+        withIntensity(sets[0], rows.map((r) => (r.precip_max1h === "" ? null : Number(r.precip_max1h))),
+          "その日の最大 1 時間降水量");
+      }
       msg.textContent = `${history.rows[0].date} 〜 ${history.rows.at(-1).date} の記録があります。`;
       draw(it.type, labels, sets, it.unit);
       summary.textContent = summarize(it, labels, sets.map((s) => s.data));
     }
+  }
+
+  // 棒ごとの色と、吹き出しに出す雨の強さ（hourly：棒ごとの 1 時間の雨量）
+  function withIntensity(set, hourly, basis) {
+    set.color = hourly.map((v) => intensity(v)[2]);
+    set.notes = hourly.map((v) => {
+      const name = intensity(v)[1];
+      return name && v != null ? `${name}（${basis} ${Math.round(v * 10) / 10} mm）` : "";
+    });
+    legend.hidden = false;
   }
 
   function fail(text) {
@@ -329,7 +370,10 @@ function openStation(dialog, p, state) {
         interaction: { mode: "index", intersect: false },
         plugins: {
           legend: { display: sets.length > 1 },
-          tooltip: { callbacks: { label: (c) => `${c.dataset.label}：${c.parsed.y ?? "−"} ${unit}` } },
+          tooltip: { callbacks: {
+            label: (c) => `${c.dataset.label}：${c.parsed.y ?? "−"} ${unit}`,
+            afterLabel: (c) => sets[c.datasetIndex].notes?.[c.dataIndex] || "",
+          } },
         },
         scales: {
           x: { ticks: { maxTicksLimit: 8, maxRotation: 0 } },
