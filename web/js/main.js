@@ -84,6 +84,7 @@ const here = setupLocation(map, geolocate, {
 });
 
 let popup = null;
+let medical = null;       // 病院・AED の図層（setupMedical の戻り値の Promise）
 let openPhotoDialog = null;
 function showPopup(feature) {
   const [lng, lat] = feature.geometry.coordinates;
@@ -129,7 +130,7 @@ map.on("load", async () => {
   // 地図に重ねる情報：洪水の浸水深（検索範囲より下に入れる）と気象観測所
   setupFlood(map, $("flood-box"), "area-fill");
   setupWeather(map, $("weather-box"), $("weather-dialog"));
-  setupMedical(map, $("hospital-box"), $("aed-box"), "shelters");
+  medical = setupMedical(map, $("hospital-box"), $("aed-box"), "shelters");
   setupDisaster(map);
 
   try {
@@ -325,6 +326,7 @@ function devNote(text) {
 function showResult(title, shelters, area, boundary) {
   state.features = shelters;
   map.getSource("area").setData(area);
+  medical?.then((m) => m?.setArea(area));   // 病院・AED も検索範囲の中だけにする
   map.getSource("boundary").setData(boundary || EMPTY);
   if (popup) popup.remove();
 
