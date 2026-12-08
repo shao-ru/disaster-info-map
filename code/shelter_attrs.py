@@ -39,6 +39,7 @@ KEYS = ["access", *PEOPLE, *HAZARDS]
 COLUMN_NAMES = {
     "id": "id", "name": "name", "address": "住所",
     "kind": "種類",   # 見るだけの列（make_attrs_template.py が国土地理院のデータから入れる。調査では書かない）
+    "tel": "電話",    # 市などの公式の資料にある電話番号（そのまま書く）
     "access": "利用条件", "access_note": "利用条件の説明",
     "elderly": "高齢者", "disabled": "障害者", "infant": "乳幼児・妊産婦", "welfare": "福祉避難所", "pet": "ペット",
     # 災害の列名と順番は、国土地理院の mergeFromCity_2.csv と同じ
@@ -158,6 +159,8 @@ def read_attrs(attrs_dir, ids, errors, warnings=None, kinds=None):
     """
     result = {}
     for path in sorted(Path(attrs_dir).glob("*.csv")):
+        if not re.fullmatch(r"\d{5}", path.stem):   # 12217_extra.csv などは read_extra() で読む
+            continue
         raw = path.read_bytes()
         try:
             text = raw.decode("utf-8-sig")
@@ -201,12 +204,44 @@ def read_attrs(attrs_dir, ids, errors, warnings=None, kinds=None):
             note = (r.get("access_note") or "").strip()
             hazard_note = (r.get("hazard_note") or "").strip()   # 古いファイルには列が無い（無くてもよい）
             source = (r.get("source") or "").strip()
+            tel = (r.get("tel") or "").strip()
             if (values or note or hazard_note) and not source:
                 if warnings is not None:   # 根拠がなくても止めない（注意だけ出す）
                     warnings.append(f"{where}：「根拠」（調べたページの URL や資料名）が空です")
-            if values or note or hazard_note:
-                result[main] = {"values": values, "access_note": note, "hazard_note": hazard_note,
+            if values or note or hazard_note or tel:
+                result[main] = {"values": values, "access_note": note, "hazard_note": hazard_note, "tel": tel,
                                 "source": source, "by": (r.get("by") or "").strip()}
+    return result
+
+
+EXTRA_SKIP = {"id", "name", "根拠"}
+
+
+def read_extra(attrs_dir, ids, errors):
+    """
+    attrs/<市区町村コード>_extra.csv を読む（その市だけの項目。例：地区、面積）。
+    列は市ごとに自由。id・name・根拠 以外の列は、列名と値をそのまま吹き出しに出す。
+    戻り値 : {代表 ID: {"items": [[列名, 値], …], "source": 根拠}}
+    """
+    result = {}
+    for path in sorted(Path(attrs_dir).glob("*_extra.csv")):
+        try:
+            text = path.read_bytes().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            errors.append(f"attrs/{path.name}：UTF-8 で読めません（VS Code で保存し直してください）")
+            continue
+        reader = csv.DictReader(text.splitlines())
+        cols = [c for c in (reader.fieldnames or []) if c not in EXTRA_SKIP]
+        for i, row in enumerate(reader, start=2):
+            fid = (row.get("id") or "").strip()
+            if not fid:
+                continue
+            if fid not in ids:
+                errors.append(f"attrs/{path.name} {i} 行目：共通ID「{fid}」の施設がありません")
+                continue
+            items = [[c, row[c].strip()] for c in cols if (row.get(c) or "").strip()]
+            if items:
+                result[ids[fid]] = {"items": items, "source": (row.get("根拠") or "").strip()}
     return result
 
 

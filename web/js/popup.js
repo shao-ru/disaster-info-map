@@ -95,7 +95,31 @@ export function buildPopup(feature, km, originLabel, opts = {}) {
     photos.after(btn);
   });
 
+  // 市などの資料にある、その地域だけの項目（attrs/<市区町村コード>_extra.csv）
+  if (props.extra?.items?.length) {
+    const ex = el("div", "popup-extra");
+    ex.append(el("p", "marks-title", "市の資料"));
+    const dl = el("dl");
+    for (const [k, v] of props.extra.items) dl.append(el("dt", null, k), el("dd", null, v));
+    ex.append(dl);
+    if (/^https?:\/\//.test(props.extra.source)) {
+      const a = el("a", null, "出典");
+      Object.assign(a, { href: props.extra.source, target: "_blank", rel: "noopener" });
+      const p = el("p", "muted");
+      p.append(a);
+      ex.append(p);
+    }
+    box.append(ex);
+  }
+
   box.append(el("p", "muted", props.address));
+  if (props.tel) {
+    const p = el("p", "muted", "電話：");
+    const a = el("a", null, props.tel);
+    a.href = `tel:${props.tel.replace(/[^\d+]/g, "")}`;
+    p.append(a);
+    box.append(p);
+  }
   if (km != null) box.append(el("p", null, `${originLabel}から直線で ${formatDistance(km)}`));
   box.append(el("p", "popup-id", `共通ID：${(props.ids || [props.id]).join(" / ")}`)); // データを直すとき、_refine.csv や attrs をこの ID で検索する
   return box;
