@@ -4,9 +4,11 @@
 //   病院・診療所：厚生労働省「医療情報ネットのオープンデータ」（全国。対象地域の中だけ）
 //   AED　　　　：埼玉県 GIS「AED設置施設」（埼玉県の中だけ。千葉県はまだ無い）
 // 画面：「地図に重ねる情報」に 2 項目。最初は表示しない。チェックを入れたときに読み込む
+//       点は検索範囲（紫の線の中）だけ出す。範囲が変わったら setArea(area) で出し直す
 
 import { CONFIG } from "./config.js";
 import { layerItem } from "./layer-ui.js";
+import { isInside } from "./geo.js";
 
 const COLORS = { 病院: "#7b3fa0", 診療所: "#b48bd0", aed: "#e8590c" };
 
@@ -65,13 +67,19 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
   }
 
   const loaded = {};
+  const all = {};      // 読み込んだデータ（対象地域の全部）
+  let area = null;     // 検索範囲（多角形）。null のあいだは全部出す
+  const inArea = (fc) => (area ? fc.features.filter((f) => isInside(f.geometry.coordinates, area)) : fc.features);
+  const collection = (features) => ({ type: "FeatureCollection", features });
   async function ensure(id, url, addLayers) {
     if (loaded[id]) return loaded[id];
     loaded[id] = (async () => {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`${url}（${res.status}）`);
-      map.addSource(id, { type: "geojson", data: await res.json() });
+      all[id] = await res.json();
+      map.addSource(id, { type: "geojson", data: collection(inArea(all[id])) });
       addLayers();
+      counts();
     })();
     return loaded[id];
   }
@@ -84,11 +92,12 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
 
   // ---- 病院・診療所
   const h = meta.hospitals;
-  const hosp = layerItem(hospBox, `病院・診療所（病院 ${h.count["病院"]}）`, false);
+  const hosp = layerItem(hospBox, "病院・診療所", false);
   const clinicLabel = el("label", "layer-opt");
   const clinic = el("input");
   clinic.type = "checkbox";
-  clinicLabel.append(clinic, `診療所も表示（${h.count["診療所"]} か所）`);
+  const clinicText = document.createTextNode("診療所も表示");
+  clinicLabel.append(clinic, clinicText);
   const hLegend = el("div", "flood-legend");
   hLegend.append(swatch(COLORS["病院"], "病院（ベッド 20 床以上）"), swatch(COLORS["診療所"], "診療所"));
   hosp.body.append(clinicLabel, hLegend,
@@ -133,12 +142,11 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
 
   // ---- AED
   const a = meta.aed;
-  const aed = layerItem(aedBox, `AED（${a.count} か所）`, false);
+  const aed = layerItem(aedBox, "AED", false);
   const aLegend = el("div", "flood-legend");
   aLegend.append(swatch(COLORS.aed, "AED の設置場所"));
   aed.body.append(aLegend,
-    el("p", "layer-note", "埼玉県（吉川市など）のみ。千葉県（柏市など）は、場所の分かる公開データがまだ無いため入っていません。" +
-      "設置者が任意で届け出たもので、実際とは違う場合があります。使える日・時間は点を押すと見られます。"),
+    el("p", "layer-note", "設置者が任意で届け出たもので、実際とは違う場合があります。使える日・時間は点を押すと見られます。"),
     sourceNote(a));
   aed.check.addEventListener("change", async () => {
     const on = aed.check.checked;
@@ -163,4 +171,24 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
     }
     if (map.getLayer("aed")) map.setLayoutProperty("aed", "visibility", on ? "visible" : "none");
   });
+
+  // ---- 検索範囲の中の件数（読み込んだあとだけ）
+  function counts() {
+    if (all.hospitals) {
+      const f = inArea(all.hospitals);
+      const n = (k) => f.filter((x) => x.properties.kind === k).length;
+      hosp.name.textContent = `病院・診療所（範囲内 病院 ${n("病院")}）`;
+      clinicText.textContent = `診療所も表示（範囲内 ${n("診療所")} か所）`;
+    }
+    if (all.aed) aed.name.textContent = `AED（範囲内 ${inArea(all.aed).length} か所）`;
+  }
+
+  return {
+    // 検索範囲が変わったとき（main.js の showResult から呼ぶ）
+    setArea(newArea) {
+      area = newArea;
+      for (const id of Object.keys(all)) map.getSource(id)?.setData(collection(inArea(all[id])));
+      counts();
+    },
+  };
 }

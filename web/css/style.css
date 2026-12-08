@@ -189,7 +189,7 @@ body {
 .layer-head { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer; }
 .layer-toggle { flex: none; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; cursor: pointer; color: var(--muted); }
 .layer-toggle::before { content: "▾"; display: inline-block; font-size: 14px; transition: transform .15s; }
-.layer-toggle[aria-expanded="false"]::before { transform: rotate(-90deg); }
+.layer-toggle[aria-expanded="true"]::before { transform: rotate(180deg); }   /* 閉じている：▼ 開いている：▲ */
 .layer-toggle:hover { background: var(--line); }
 .layer-body { margin: 4px 0 2px 22px; }
 .layer-opt { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
