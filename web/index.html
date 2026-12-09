@@ -15,47 +15,48 @@
 </head>
 <body>
   <header class="app-header">
-    <h1>避難所マップ</h1>
-    <span class="tag">試作版</span>
+    <h1 data-i18n="header.title">避難所マップ</h1>
+    <span class="tag" data-i18n="header.tag">試作版</span>
+    <select id="lang-select" class="lang-select" data-i18n-aria-label="header.langLabel" aria-label="言語"></select>
   </header>
 
-  <div id="offline" class="banner banner-warn" hidden>オフラインです。この試作版はまだオフラインに対応していないため、背景地図が表示されないことがあります。</div>
+  <div id="offline" class="banner banner-warn" data-i18n="banner.offline" hidden>オフラインです。この試作版はまだオフラインに対応していないため、背景地図が表示されないことがあります。</div>
   <div id="status" class="banner" hidden></div>
 
   <main class="layout">
-    <div id="map" aria-label="避難所の地図"></div>
+    <div id="map" data-i18n-aria-label="map.aria" aria-label="避難所の地図"></div>
 
-    <section id="panel" class="panel" aria-label="避難所の検索">
-   <button id="panel-toggle" class="panel-toggle" type="button" aria-expanded="true" aria-label="検索パネルを開閉">
+    <section id="panel" class="panel" data-i18n-aria-label="panel.aria" aria-label="避難所の検索">
+   <button id="panel-toggle" class="panel-toggle" type="button" aria-expanded="true" data-i18n-aria-label="panel.toggleAria" aria-label="検索パネルを開閉">
      <span class="toggle-bar"></span>
      <span class="toggle-label">パネルを閉じる</span>
    </button>
    <div class="panel-body">
       <!-- どこを中心に探すか：3 つから 1 つ選ぶ（js/main.js の setupPicker） -->
-      <div class="picker" role="radiogroup" aria-label="探す場所">
+      <div class="picker" role="radiogroup" data-i18n-aria-label="picker.aria" aria-label="探す場所">
         <label class="mode">
-          <input type="radio" name="mode" value="city" checked aria-label="市区町村で探す">
-          <select id="pref" aria-label="県"></select>
-          <select id="city" aria-label="市区町村"></select>
+          <input type="radio" name="mode" value="city" checked data-i18n-aria-label="picker.cityAria" aria-label="市区町村で探す">
+          <select id="pref" data-i18n-aria-label="picker.prefAria" aria-label="県"></select>
+          <select id="city" data-i18n-aria-label="picker.citySelectAria" aria-label="市区町村"></select>
         </label>
         <label class="mode">
           <input type="radio" name="mode" value="gps">
-          <span>現在地</span>
+          <span data-i18n="picker.gpsLabel">現在地</span>
           <span id="gps-state" class="muted gps-state"></span>
         </label>
         <label class="mode">
-          <input type="radio" name="mode" value="keyword" aria-label="地名・住所で探す">
-          <input type="search" id="keyword" placeholder="地名・住所・施設名（例：吉川駅）" enterkeyhint="search">
+          <input type="radio" name="mode" value="keyword" data-i18n-aria-label="picker.keywordAria" aria-label="地名・住所で探す">
+          <input type="search" id="keyword" data-i18n-placeholder="picker.keywordPlaceholder" placeholder="地名・住所・施設名（例：吉川駅）" enterkeyhint="search">
         </label>
         <ul id="kw-results" class="kw-results" hidden></ul>
         <div class="row">
-          <select id="radius" aria-label="範囲"></select>
-          <button id="show-btn" type="button" class="primary">表示</button>
+          <select id="radius" data-i18n-aria-label="picker.radiusAria" aria-label="範囲"></select>
+          <button id="show-btn" type="button" class="primary" data-i18n="picker.show">表示</button>
         </div>
       </div>
 
       <details class="layers-box" open>
-        <summary>地図に重ねる情報</summary>
+        <summary data-i18n="layers.summary">地図に重ねる情報</summary>
         <div id="flood-box" class="layer-item"></div>
         <div id="weather-box" class="layer-item"></div>
         <div id="hospital-box" class="layer-item"></div>
@@ -63,32 +64,32 @@
       </details>
 
       <div class="panel-head">
-        <h2 id="result-title">避難所</h2>
+        <h2 id="result-title" data-i18n="result.titleInitial">避難所</h2>
         <span id="count" class="muted"></span>
       </div>
       <p id="origin-label" class="muted sub"></p>
       <details class="conditions-box" open>
-        <summary>条件（合う避難所が緑になります）</summary>
-        <div id="conditions" class="conditions" role="group" aria-label="条件"></div>
+        <summary data-i18n="conditions.summary">条件（合う避難所が緑になります）</summary>
+        <div id="conditions" class="conditions" role="group" data-i18n-aria-label="conditions.aria" aria-label="条件"></div>
       </details>
       <div id="list"></div>
 
       <div class="legend">
-        <span><i class="dot dot-match"></i>条件に合う</span>
-        <span><i class="dot dot-nomatch"></i>合わない</span>
-        <span><i class="dot dot-nomatch ring"></i>太い白縁＝指定避難所</span>
-        <span><i class="swatch swatch-area"></i>検索した範囲</span>
-        <span><i class="swatch swatch-boundary"></i>市区町村の範囲</span>
-        <a href="test.html" target="_blank">課題チェック</a>
+        <span><i class="dot dot-match"></i><span data-i18n="legend.match">条件に合う</span></span>
+        <span><i class="dot dot-nomatch"></i><span data-i18n="legend.nomatch">合わない</span></span>
+        <span><i class="dot dot-nomatch ring"></i><span data-i18n="legend.shelterRing">太い白縁＝指定避難所</span></span>
+        <span><i class="swatch swatch-area"></i><span data-i18n="legend.area">検索した範囲</span></span>
+        <span><i class="swatch swatch-boundary"></i><span data-i18n="legend.boundary">市区町村の範囲</span></span>
+        <a href="test.html" target="_blank" data-i18n="legend.testLink">課題チェック</a>
       </div>
 
-      <p id="approx-note" class="notice" hidden>※ 市区町村の範囲は、行政区域データの代わりに避難所の位置から推定した暫定のものです。</p>
+      <p id="approx-note" class="notice" data-i18n="notice.approx" hidden>※ 市区町村の範囲は、行政区域データの代わりに避難所の位置から推定した暫定のものです。</p>
       <p class="notice">
-        距離は直線距離です。実際の避難は、市の避難情報と現地の状況に従ってください。<br>
-        出典：国土地理院「指定緊急避難場所・指定避難所データ」、地理院タイル、国土数値情報「洪水浸水想定区域」（国土交通省）、気象庁
+        <span data-i18n="notice.distance">距離は直線距離です。実際の避難は、市の避難情報と現地の状況に従ってください。</span><br>
+        <span data-i18n="notice.sources">出典：国土地理院「指定緊急避難場所・指定避難所データ」、地理院タイル、国土数値情報「洪水浸水想定区域」（国土交通省）、気象庁</span>
       </p>
       <div class="panel-foot">
-        <button id="contributors-btn" type="button">参加者</button>
+        <button id="contributors-btn" type="button" data-i18n="footer.contributors">参加者</button>
       </div>
       </div>
     </section>
@@ -115,8 +116,8 @@
   <!-- 「参加者」ボタンで開く（中身は CONTRIBUTORS.md） -->
   <dialog id="contributors-dialog" class="dialog" aria-labelledby="contributors-title">
     <div class="dialog-head">
-      <h2 id="contributors-title">参加者（Contributors）</h2>
-      <button type="button" class="dialog-close" aria-label="閉じる">✕</button>
+      <h2 id="contributors-title" data-i18n="contributors.title">参加者（Contributors）</h2>
+      <button type="button" class="dialog-close" data-i18n-aria-label="dialog.closeAria" aria-label="閉じる">✕</button>
     </div>
     <div class="dialog-body"></div>
   </dialog>
@@ -124,20 +125,20 @@
   <!-- 「写真を追加」で開く（手元で serve.py を動かしているときだけ） -->
   <dialog id="photo-dialog" class="dialog" aria-labelledby="photo-title">
     <div class="dialog-head">
-      <h2 id="photo-title">写真を追加</h2>
-      <button type="button" class="dialog-close" aria-label="閉じる">✕</button>
+      <h2 id="photo-title" data-i18n="photo.title">写真を追加</h2>
+      <button type="button" class="dialog-close" data-i18n-aria-label="dialog.closeAria" aria-label="閉じる">✕</button>
     </div>
     <form class="dialog-body photo-form">
       <p id="photo-target" class="photo-target"></p>
-      <label>写真 <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
-      <img id="photo-preview" class="photo-preview" alt="選んだ写真" hidden>
+      <label><span data-i18n="photo.fileLabel">写真</span> <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
+      <img id="photo-preview" class="photo-preview" data-i18n-alt="photo.previewAlt" alt="選んだ写真" hidden>
       <p class="photo-gps muted"></p>
-      <label>撮影日 <input type="date" id="photo-taken" required></label>
-      <label>GitHub のユーザー名 <input type="text" id="photo-by" required autocomplete="username" placeholder="例：taro"></label>
-      <label>メモ（どこから撮ったか など） <input type="text" id="photo-note" maxlength="200" placeholder="例：正門から。体育館は奥"></label>
-      <p class="muted">写真は自動で小さくし、撮影場所などの記録を消してから保存します。人の顔や車のナンバーが写っていないか確かめてください。</p>
+      <label><span data-i18n="photo.takenLabel">撮影日</span> <input type="date" id="photo-taken" required></label>
+      <label><span data-i18n="photo.byLabel">GitHub のユーザー名</span> <input type="text" id="photo-by" required autocomplete="username" data-i18n-placeholder="photo.byPlaceholder" placeholder="例：taro"></label>
+      <label><span data-i18n="photo.noteLabel">メモ（どこから撮ったか など）</span> <input type="text" id="photo-note" maxlength="200" data-i18n-placeholder="photo.notePlaceholder" placeholder="例：正門から。体育館は奥"></label>
+      <p class="muted" data-i18n="photo.privacy">写真は自動で小さくし、撮影場所などの記録を消してから保存します。人の顔や車のナンバーが写っていないか確かめてください。</p>
       <p class="photo-msg" role="status"></p>
-      <div class="photo-actions"><button type="submit" id="photo-save" class="primary">保存</button></div>
+      <div class="photo-actions"><button type="submit" id="photo-save" class="primary" data-i18n="photo.save">保存</button></div>
     </form>
   </dialog>
 

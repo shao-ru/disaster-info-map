@@ -6,7 +6,8 @@
 //   2. 長い辺を 1600 px 以下に小さくし、JPEG で作り直す（このとき位置情報などは消える）
 
 import { CONFIG } from "./config.js";
-import { distanceKm } from "./shelters.js";
+import { distanceKm, formatDistance } from "./shelters.js";
+import { t } from "./i18n.js";
 
 const FAR_KM = 0.3;   // 撮影場所が避難所からこれ以上離れていたら注意する
 const USER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
@@ -47,7 +48,7 @@ export async function renderPhotos(container, id) {
     a.title = [p.taken, p.by, p.note].filter(Boolean).join("　");
     const img = document.createElement("img");
     img.src = CONFIG.photosDir + p.file;
-    img.alt = p.note || "避難所の写真";
+    img.alt = p.note || t("photo.defaultAlt");
     img.loading = "lazy";
     a.append(img);
     container.append(a);
@@ -134,7 +135,7 @@ async function shrink(file, maxSide = 1600) {
     const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", q));
     if (blob && blob.size <= 950_000) return blob;
   }
-  throw new Error("写真を小さくできませんでした");
+  throw new Error(t("photo.shrinkFailed"));
 }
 
 const toBase64 = (blob) => new Promise((resolve, reject) => {
@@ -178,13 +179,13 @@ export function setupPhotoDialog(dialog) {
     $(".photo-gps").textContent = "";
     msg("");
     if (!file) return;
-    msg("写真を読み込んでいます…");
+    msg(t("photo.loading"));
     const exif = exifOf(await file.arrayBuffer());
     if (exif.taken) $("#photo-taken").value = exif.taken;
     try {
       blob = await shrink(file);
     } catch {
-      msg("この写真は読み込めませんでした。JPEG か PNG にしてから選んでください（iPhone の HEIC は、写真アプリで JPEG に書き出せます）", "ng");
+      msg(t("photo.readFailed"), "ng");
       return;
     }
     $("#photo-preview").src = URL.createObjectURL(blob);
@@ -193,11 +194,11 @@ export function setupPhotoDialog(dialog) {
     if (exif.gps) {
       const km = distanceKm(exif.gps, { lng, lat });
       far = km > FAR_KM;
-      $(".photo-gps").textContent = `撮影した場所は、この避難所から約 ${km < 1 ? Math.round(km * 1000) + " m" : km.toFixed(1) + " km"} です。`;
-      if (far) msg("撮影した場所が避難所から離れています。別の避難所の写真ではありませんか？ よければ、もう一度「保存」を押してください。", "warn");
+      $(".photo-gps").textContent = t("photo.gpsDist", { dist: formatDistance(km) });
+      if (far) msg(t("photo.gpsFar"), "warn");
       else msg("");
     } else {
-      $(".photo-gps").textContent = "写真に撮影場所の記録がないため、場所の確認はできません。";
+      $(".photo-gps").textContent = t("photo.gpsNone");
       msg("");
     }
   });
@@ -205,13 +206,13 @@ export function setupPhotoDialog(dialog) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const by = $("#photo-by").value.trim();
-    if (!blob) return msg("写真を選んでください", "ng");
-    if (!USER_RE.test(by)) return msg("GitHub のユーザー名を、英数字とハイフンで入れてください", "ng");
-    if (!$("#photo-taken").value) return msg("撮影日を入れてください", "ng");
+    if (!blob) return msg(t("photo.errNoFile"), "ng");
+    if (!USER_RE.test(by)) return msg(t("photo.errUser"), "ng");
+    if (!$("#photo-taken").value) return msg(t("photo.errDate"), "ng");
     if (far) { far = false; return; }   // 1 回目は注意だけ（もう一度押すと保存）
     remembered("photoBy", by);
     $("#photo-save").disabled = true;
-    msg("保存しています…");
+    msg(t("photo.saving"));
     try {
       const res = await fetch("../api/photos", {
         method: "POST",
@@ -223,7 +224,7 @@ export function setupPhotoDialog(dialog) {
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || `${res.status}`);
-      msg(`保存しました：data/static/photos/${d.file}　コミットして Pull Request を出してください。`, "ok");
+      msg(t("photo.saved", { file: d.file }), "ok");
       blob = null;
       form.reset();
       $("#photo-by").value = by;
@@ -232,7 +233,7 @@ export function setupPhotoDialog(dialog) {
       await loadPhotoIndex(true);
       current.onSaved?.();
     } catch (err) {
-      msg(`保存できませんでした（${err.message}）`, "ng");
+      msg(t("photo.saveFailed", { msg: err.message }), "ng");
     } finally {
       $("#photo-save").disabled = false;
     }

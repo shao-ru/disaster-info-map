@@ -1,6 +1,7 @@
 // data.js - データを読み込むための共通の関数（教員が用意。課題で自由に使ってよい）
 
 import { CONFIG } from "./config.js";
+import { t } from "./i18n.js";
 
 const cache = new Map();
 
@@ -8,7 +9,7 @@ const cache = new Map();
 export async function loadJSON(url) {
   if (!cache.has(url)) {
     cache.set(url, fetch(url).then((res) => {
-      if (!res.ok) throw new Error(`${url} を読み込めません（${res.status}）`);
+      if (!res.ok) throw new Error(t("error.loadJson", { url, status: res.status }));
       return res.json();
     }));
   }

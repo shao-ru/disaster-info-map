@@ -3,6 +3,8 @@
 // Markdown の一部（見出し・段落・箇条書き・表・太字・コード・リンク）だけを、HTML に変換します。
 // 文字はすべて textContent で入れる（HTML として解釈させない）。
 
+import { t } from "./i18n.js";
+
 const MD_URL = "../CONTRIBUTORS.md";
 const REPO = "https://github.com/shao-ru/disaster-info-map/blob/main/"; // 相対リンクの行き先
 
@@ -105,7 +107,7 @@ function renderMarkdown(md) {
 export function setupContributors(button, dialog) {
   const body = dialog.querySelector(".dialog-body");
   button.addEventListener("click", async () => {
-    body.textContent = "読み込み中…";
+    body.textContent = t("contributors.loading");
     dialog.showModal();
     try {
       const res = await fetch(MD_URL, { cache: "no-store" });
@@ -113,7 +115,7 @@ export function setupContributors(button, dialog) {
       body.textContent = "";
       body.append(renderMarkdown(await res.text()));
     } catch (err) {
-      body.textContent = `CONTRIBUTORS.md を読み込めませんでした（${err.message}）`;
+      body.textContent = t("contributors.error", { msg: err.message });
     }
   });
   dialog.querySelector(".dialog-close").addEventListener("click", () => dialog.close());

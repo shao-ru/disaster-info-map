@@ -10,13 +10,12 @@
 //   国土地理院の「地名検索」（https://msearch.gsi.go.jp/address-search/AddressSearch?q=…）を使う。
 //   住所・地名・駅・学校などの名前から候補（名前と位置）が返ってくる。公式に公開されているが、利用規約上は「試験公開」の扱い。
 
+import { t } from "./i18n.js";
+
 const GSI_SEARCH = "https://msearch.gsi.go.jp/address-search/AddressSearch?q=";
-const ERRORS = {
-  1: "位置情報の利用が許可されていません。ブラウザーのアドレス欄の左のアイコンから許可してください。",
-  2: "位置情報を取得できませんでした（PC は Wi-Fi が切れていると取れないことがあります）。",
-  3: "位置情報の取得に時間がかかりすぎました。もう一度試してください。",
-};
-const fmtM = (m) => (m >= 1000 ? `約 ${(m / 1000).toFixed(1)} km` : `約 ${Math.round(m / 10) * 10} m`);
+const fmtM = (m) => (m >= 1000
+  ? t("gps.approxKm", { v: (m / 1000).toFixed(1) })
+  : t("gps.approxM", { v: Math.round(m / 10) * 10 }));
 
 // 現在地を管理する
 //   map：地図、geolocate：maplibregl.GeolocateControl、isActive()：いま「現在地」が選ばれているか
@@ -28,16 +27,16 @@ export function setupLocation(map, geolocate, { stateEl, isActive, onChange, onE
 
   const show = () => {
     if (!point) {
-      stateEl.textContent = "未取得（地図のクリックでも指定できます）";
+      stateEl.textContent = t("gps.none");
       stateEl.classList.remove("gps-warn");
     } else if (point.manual) {
-      stateEl.textContent = "地図で指定した地点（ピンは動かせます）";
+      stateEl.textContent = t("gps.manual");
       stateEl.classList.remove("gps-warn");
     } else {
       const far = point.accuracy > 1000;
       stateEl.textContent = far
-        ? `誤差 ${fmtM(point.accuracy)}。地図のクリックで指定し直せます`
-        : `取得済み（誤差 ${fmtM(point.accuracy)}）`;
+        ? t("gps.far", { dist: fmtM(point.accuracy) })
+        : t("gps.ok", { dist: fmtM(point.accuracy) });
       stateEl.classList.toggle("gps-warn", far);
     }
   };
@@ -59,7 +58,8 @@ export function setupLocation(map, geolocate, { stateEl, isActive, onChange, onE
     set({ lng: e.coords.longitude, lat: e.coords.latitude, accuracy: e.coords.accuracy, manual: false });
   });
   geolocate.on("error", (e) => {
-    const msg = `${ERRORS[e.code] ?? "位置情報を取得できませんでした。"}地図をクリックして地点を指定することもできます。`;
+    const base = [1, 2, 3].includes(e.code) ? t(`gps.err${e.code}`) : t("gps.errFallback");
+    const msg = `${base}${t("gps.errClickHint")}`;
     show();
     if (waiting) {
       waiting.reject(new Error(msg));
@@ -88,6 +88,7 @@ export function setupLocation(map, geolocate, { stateEl, isActive, onChange, onE
   show();
   return {
     get: () => point,
+    refresh: show,
     // 「現在地」以外を選んでいるときは、指定したピンを地図から外しておく（地点は覚えておく）
     showPin(on) {
       if (!pin || !point?.manual) return;
@@ -99,11 +100,11 @@ export function setupLocation(map, geolocate, { stateEl, isActive, onChange, onE
       if (point) return Promise.resolve(point);
       return new Promise((resolve, reject) => {
         waiting = { resolve, reject };
-        stateEl.textContent = "位置情報を取得中…";
+        stateEl.textContent = t("gps.fetching");
         geolocate.trigger();
         setTimeout(() => {
           if (waiting) {
-            waiting.reject(new Error(ERRORS[3]));
+            waiting.reject(new Error(t("gps.err3")));
             waiting = null;
             show();
           }
@@ -117,7 +118,7 @@ export function setupLocation(map, geolocate, { stateEl, isActive, onChange, onE
 //   regions：regions.json（候補がどの市区町村にあるかを添えるのに使う）、near：近い順に並べる基準 {lng, lat}
 export async function searchPlaces(q, regions, near) {
   const res = await fetch(GSI_SEARCH + encodeURIComponent(q));
-  if (!res.ok) throw new Error(`地名検索に失敗しました（${res.status}）`);
+  if (!res.ok) throw new Error(t("gps.placeSearchFailed", { status: res.status }));
   const list = (await res.json()).map((f) => {
     const [lng, lat] = f.geometry.coordinates;
     return { lng, lat, title: f.properties.title, where: cityAt(lng, lat, regions) };

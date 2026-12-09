@@ -30,6 +30,14 @@ body {
 }
 .app-header h1 { font-size: 17px; margin: 0; }
 .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #e8eef6; color: var(--accent); }
+.lang-select {
+  margin-left: auto;
+  font: inherit; font-size: 13px;
+  padding: 3px 8px;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--ink);
+  cursor: pointer;
+}
 
 .banner { padding: 8px 14px; font-size: 14px; background: #e8eef6; }
 .banner-warn { background: var(--warn-bg); color: var(--warn-ink); }

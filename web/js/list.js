@@ -1,12 +1,13 @@
 // list.js - 近い避難所の一覧を表示する
 
 import { formatDistance } from "./shelters.js";
+import { t } from "./i18n.js";
 
 // items: nearest() の結果、onSelect: 項目を押したときの処理
 export function renderList(container, items, onSelect) {
   container.textContent = "";
   if (!items.length) {
-    container.append(Object.assign(document.createElement("p"), { className: "muted", textContent: "条件に合う避難所がありません" }));
+    container.append(Object.assign(document.createElement("p"), { className: "muted", textContent: t("list.empty") }));
     return;
   }
   const ol = document.createElement("ol");

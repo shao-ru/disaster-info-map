@@ -6,6 +6,7 @@
 
 import { CONFIG } from "./config.js";
 import { layerItem } from "./layer-ui.js";
+import { t, translateFloodLegend, onLangChange } from "./i18n.js";
 
 function el(tag, className, text) {
   const e = document.createElement(tag);
@@ -63,24 +64,34 @@ export async function setupFlood(map, box, beforeId) {
   }, beforeId);
 
   // ---- 画面の欄
-  const { check, body } = layerItem(box, `洪水の浸水深（${meta.name.replace(/^.*（|）$/g, "")}）`, CONFIG.flood.visible);
+  const scaleText = () => (meta.scale && t(`flood.scale.${meta.scale}`) !== `flood.scale.${meta.scale}`
+    ? t(`flood.scale.${meta.scale}`)
+    : meta.name.replace(/^.*（|）$/g, ""));
+  const { check, name, body, updateAria } = layerItem(box, t("flood.title", { scale: scaleText() }), CONFIG.flood.visible);
   const opacity = el("label", "layer-opacity");
+  const opacityLabel = document.createTextNode(t("flood.opacity"));
   const range = el("input");
   Object.assign(range, { type: "range", min: "0.2", max: "1", step: "0.1", value: String(CONFIG.flood.opacity) });
-  opacity.append("濃さ", range);
+  opacity.append(opacityLabel, range);
 
   const legend = el("div", "flood-legend");
-  for (const item of meta.legend) {
-    const row = el("span");
-    const sw = el("i", "swatch");
-    sw.style.background = item.color;
-    row.append(sw, item.label);
-    legend.append(row);
-  }
   const area = meta.cities.map((c) => c.replace(/^(.+?[都道府県])/, "")).join("・");
-  const note = el("p", "layer-note",
-    `表示範囲：${area}とその周辺。川が氾濫したときに想定される浸水の深さです（内水氾濫・高潮は含みません）。` +
-    `出典：${meta.source}`);
+  const note = el("p", "layer-note");
+  const renderText = () => {
+    name.textContent = t("flood.title", { scale: scaleText() });
+    opacityLabel.textContent = t("flood.opacity");
+    legend.replaceChildren(...meta.legend.map((item) => {
+      const row = el("span");
+      const sw = el("i", "swatch");
+      sw.style.background = item.color;
+      row.append(sw, translateFloodLegend(item.label));
+      return row;
+    }));
+    note.textContent = t("flood.note", { area, source: meta.source });
+    updateAria();
+  };
+  renderText();
+  onLangChange(renderText);
   body.append(opacity, legend, note);
 
   check.addEventListener("change", () => {
