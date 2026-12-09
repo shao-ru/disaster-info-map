@@ -29,17 +29,37 @@ import { setupWeather } from "./weather.js";
 import { setupMedical } from "./medical.js";
 import { setupDisaster, showDisaster } from "./disaster.js";
 import { setupLocation, searchPlaces } from "./locate.js";
+import { t, applyI18n, setupLangSelect, onLangChange } from "./i18n.js";
 
 const state = {
   regions: null,
   features: [],                         // いま表示している避難所
   conditions: { ...CONFIG.defaultConditions },  // 画面の「条件」
   origin: { ...CONFIG.defaultOrigin },  // 距離の基準
+  originMeta: { kind: "default" },      // 基準地点の種別（言語切替でラベルを再生成するため）
+  lastSearch: null,                     // 最後の検索条件（言語切替で見出しを再生成するため）
   gps: null,                            // 現在地 {lng, lat}
   target: null,                         // 災害情報の対象：{ region } または { point, label }
 };
 const EMPTY = { type: "FeatureCollection", features: [] };
 const $ = (id) => document.getElementById(id);
+
+applyI18n();
+setupLangSelect($("lang-select"));
+
+function originLabelText(meta = state.originMeta) {
+  if (meta.kind === "gps") return t("origin.current");
+  if (meta.kind === "manual") return t("origin.manual");
+  if (meta.kind === "city") return t("origin.cityCenter", { name: meta.name });
+  if (meta.kind === "place") return meta.label;
+  return CONFIG.defaultOrigin.label;
+}
+
+function searchTitleText(info = state.lastSearch) {
+  if (!info) return t("result.titleInitial");
+  if (info.kind === "city") return t("result.cityTitle", { fullName: info.region.fullName, km: info.km });
+  return t("result.radiusTitle", { label: originLabelText(info.originMeta), km: info.km });
+}
 
 // ---------------------------------------------------------------- 地図
 const map = new maplibregl.Map({
@@ -76,7 +96,8 @@ const here = setupLocation(map, geolocate, {
   isActive: () => mode() === "gps",
   onChange: (p) => {
     state.gps = p;
-    state.origin = { ...p, label: p.manual ? "指定した地点" : "現在地" };
+    state.originMeta = { kind: p.manual ? "manual" : "gps" };
+    state.origin = { ...p, label: originLabelText() };
     if (p.manual) runNear();          // 地図をクリックして指定したら、すぐその周辺を表示
     else if (state.features.length) updateList();
   },
@@ -84,16 +105,21 @@ const here = setupLocation(map, geolocate, {
 });
 
 let popup = null;
+let activeFeature = null;
 let medical = null;       // 病院・AED の図層（setupMedical の戻り値の Promise）
 let openPhotoDialog = null;
 function showPopup(feature) {
   const [lng, lat] = feature.geometry.coordinates;
   if (popup) popup.remove();
+  activeFeature = feature;
   popup = new maplibregl.Popup({ maxWidth: "300px" })
     .setLngLat([lng, lat])
-    .setDOMContent(buildPopup(feature, distanceKm(state.origin, { lng, lat }), state.origin.label,
+    .setDOMContent(buildPopup(feature, distanceKm(state.origin, { lng, lat }), originLabelText(),
       { onAddPhoto: openPhotoDialog }))
     .addTo(map);
+  popup.on("close", () => {
+    if (activeFeature === feature) activeFeature = null;
+  });
 }
 
 map.on("load", async () => {
@@ -140,12 +166,24 @@ map.on("load", async () => {
     return;
   }
   setupPicker();
-  state.conditions = setupConditions($("conditions"), (c) => {
-    state.conditions = c;
-    applyConditions();
-  });
+  const bindConditions = () => {
+    state.conditions = setupConditions($("conditions"), (c) => {
+      state.conditions = c;
+      applyConditions();
+    }, state.conditions);
+  };
+  bindConditions();
   openPhotoDialog = setupPhotoDialog($("photo-dialog"));
   setupContributors($("contributors-btn"), $("contributors-dialog"));
+  onLangChange(() => {
+    fillRadius();
+    here.refresh();
+    bindConditions();
+    state.origin.label = originLabelText();
+    $("result-title").textContent = searchTitleText();
+    if (state.features.length) applyConditions();
+    if (activeFeature && popup?.isOpen()) showPopup(activeFeature);
+  });
   await runCity(); // 最初は柏市＋周辺を表示
 });
 
@@ -186,7 +224,10 @@ function fillRadius() {
   const before = Number(sel.value || CONFIG.defaultCityBuffer);
   const city = mode() === "city";
   const list = city ? CONFIG.cityBufferOptions : CONFIG.gpsRadiusOptions;
-  sel.replaceChildren(...list.map((km) => new Option(city ? (km ? `＋周辺 ${km} km` : "市区町村の中だけ") : `半径 ${km} km`, km)));
+  sel.replaceChildren(...list.map((km) => new Option(
+    city ? t("picker.bufferKm", { km }) : t("picker.radiusKm", { km }),
+    km,
+  )));
   sel.value = String(list.includes(before) ? before : city ? CONFIG.defaultCityBuffer : CONFIG.defaultGpsRadius);
   $("kw-results").hidden = true;
   here.showPin(mode() === "gps");
@@ -209,7 +250,7 @@ async function runCity() {
 
   const region = getRegion(prefName, cityName, state.regions);            // ② 課題 1
   if (!region) {
-    setStatus(`「${prefName}${cityName}」が見つかりませんでした`, "warn");
+    setStatus(t("status.cityNotFound", { pref: prefName, city: cityName }), "warn");
     return;
   }
   if (region.fullName !== prefName + cityName) {
@@ -219,9 +260,12 @@ async function runCity() {
   const boundary = await loadBoundary(region);
   const area = bufferArea(boundary, km);                                   // ③
   state.target = { region };
-  if (!state.gps) state.origin = { lng: region.center[0], lat: region.center[1], label: `${region.name}の中心` };
-  const title = km ? `${region.fullName}＋周辺 ${km} km` : `${region.fullName}`;
-  await search(area, title, boundary);
+  if (!state.gps) {
+    state.originMeta = { kind: "city", name: region.name };
+    state.origin = { lng: region.center[0], lat: region.center[1], label: originLabelText() };
+  }
+  state.lastSearch = { kind: "city", region, km };
+  await search(area, searchTitleText(), boundary);
 }
 
 // ---------------------------------------------------------------- ③ 現在地の周辺で探す
@@ -235,10 +279,12 @@ async function runNear() {
   }
   const km = Number($("radius").value);
   const area = circleArea(p, km);                                          // ③
-  const label = p.manual ? "指定した地点" : "現在地";
+  state.originMeta = { kind: p.manual ? "manual" : "gps" };
+  const label = originLabelText();
   state.origin = { ...p, label };
   state.target = { point: p, label };
-  await search(area, `${label}から半径 ${km} km`, null);
+  state.lastSearch = { kind: "radius", originMeta: { ...state.originMeta }, km };
+  await search(area, searchTitleText(), null);
 }
 
 // ---------------------------------------------------------------- ③ 地名・住所で探す
@@ -249,7 +295,7 @@ async function runKeyword() {
   const box = $("kw-results");
   if (chosen && chosen.q === q) return showPlace(chosen.pl);
   if (!q) {
-    setStatus("地名・住所・施設名を入れてください（例：吉川駅、柏市柏 1 丁目）", "warn");
+    setStatus(t("status.keywordEmpty"), "warn");
     return;
   }
   let places;
@@ -261,7 +307,7 @@ async function runKeyword() {
     return;
   }
   if (!places.length) {
-    setStatus(`「${q}」は見つかりませんでした。別の言い方（駅名・町名など）で試してください。`, "warn");
+    setStatus(t("status.keywordNotFound", { q }), "warn");
     return;
   }
   const go = (pl) => {
@@ -290,14 +336,16 @@ function showPlace(pl) {
   placeMarker ??= new maplibregl.Marker({ color: "#1f6fd1" });
   placeMarker.setLngLat([pl.lng, pl.lat]).addTo(map);
   const km = Number($("radius").value);
+  state.originMeta = { kind: "place", label: pl.title };
   state.origin = { lng: pl.lng, lat: pl.lat, label: pl.title };
   state.target = { point: pl, label: pl.title };
-  return search(circleArea(pl, km), `${pl.title}から半径 ${km} km`, null);
+  state.lastSearch = { kind: "radius", originMeta: { ...state.originMeta }, km };
+  return search(circleArea(pl, km), searchTitleText(), null);
 }
 
 // ---------------------------------------------------------------- ④⑤ 避難所を探す
 async function search(area, title, boundary) {
-  setStatus("読み込み中…");
+  setStatus(t("status.loading"));
   const prefCodes = findPrefectures(area, state.regions);                  // ④ 課題 2
   const all = await loadShelters(prefCodes);
   const shelters = filterInArea(all, area);                                // ⑤ 課題 3
@@ -354,12 +402,12 @@ function applyConditions() {
   }
   map.getSource("shelters").setData({ type: "FeatureCollection", features: state.features });
   const n = state.features.filter((f) => f.properties.match).length;
-  $("count").textContent = `${state.features.length} 施設中 ${n} 施設が条件に合う`;
+  $("count").textContent = t("result.count", { total: state.features.length, matched: n });
   updateList();
 }
 
 function updateList() {
-  $("origin-label").textContent = `${state.origin.label}から近い順（条件に合う避難所）`;
+  $("origin-label").textContent = t("result.originLabel", { label: originLabelText() });
   const matched = state.features.filter((f) => f.properties.match);
   const items = nearest(matched, state.origin, CONFIG.listSize);
   renderList($("list"), items, (feature) => {
@@ -399,11 +447,13 @@ updateOnline();
     toggleBtn.setAttribute('aria-expanded', String(!collapsed));
 
     if (isMobile()) {
-      toggleLabel.textContent = collapsed ? '検索・地図に重ねる情報 ▲' : '地図を見る ▼';
+      toggleLabel.textContent = t(collapsed ? "panel.mobileExpand" : "panel.mobileCollapse");
     } else {
       toggleLabel.textContent = collapsed ? '▶' : '◀';
     }
   }
+
+  onLangChange(updateToggleLabel);
 
   toggleBtn.addEventListener('click', () => {
     panel.classList.toggle('is-collapsed');

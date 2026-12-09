@@ -2,6 +2,7 @@
 
 import { CONFIG } from "./config.js";
 import { HAZARD_KEYS, PEOPLE_KEYS } from "./shelters.js";
+import { t } from "./i18n.js";
 
 function el(tag, className, text) {
   const e = document.createElement(tag);
@@ -11,8 +12,9 @@ function el(tag, className, text) {
 }
 
 // container の中に条件の画面を作る。条件が変わるたびに onChange(conditions) を呼ぶ
-export function setupConditions(container, onChange) {
-  const c = structuredClone(CONFIG.defaultConditions);
+export function setupConditions(container, onChange, initial = CONFIG.defaultConditions) {
+  container.textContent = "";
+  const c = structuredClone(initial);
   const changed = () => onChange(structuredClone(c));
 
   const row = (label) => {
@@ -25,19 +27,19 @@ export function setupConditions(container, onChange) {
   };
 
   // 利用対象（どちらか 1 つ）
-  const access = row("利用");
-  for (const [value, text] of [[false, "だれでも使える所"], [true, "対象者限定も含める"]]) {
+  const access = row(t("conditions.accessLabel"));
+  for (const [value, key] of [[false, "conditions.accessAll"], [true, "conditions.accessRestricted"]]) {
     const label = el("label", "cond-radio");
     const input = Object.assign(document.createElement("input"), { type: "radio", name: "cond-access", checked: c.restricted === value });
     input.addEventListener("change", () => { c.restricted = value; changed(); });
-    label.append(input, text);
+    label.append(input, t(key));
     access.append(label);
   }
 
   // 災害・受入れ（いくつでも選べるボタン）
-  const chips = (body, keys, labels, list) => {
+  const chips = (body, keys, prefix, list) => {
     for (const key of keys) {
-      const b = el("button", "chip", labels[key]);
+      const b = el("button", "chip", t(`${prefix}.${key}`));
       b.type = "button";
       b.setAttribute("aria-pressed", String(c[list].includes(key)));
       b.addEventListener("click", () => {
@@ -49,16 +51,16 @@ export function setupConditions(container, onChange) {
       body.append(b);
     }
   };
-  chips(row("災害"), HAZARD_KEYS, CONFIG.hazardLabels, "hazards");
-  chips(row("受入れ"), PEOPLE_KEYS, CONFIG.peopleLabels, "people");
+  chips(row(t("conditions.hazardsLabel")), HAZARD_KEYS, "hazards", "hazards");
+  chips(row(t("conditions.peopleLabel")), PEOPLE_KEYS, "people", "people");
 
   // チェック
   const checks = row("");
-  for (const [key, text] of [["conditional", "条件付き（2 階以上など）も合うとみなす"], ["unknown", "不明も合うとみなす"]]) {
+  for (const [key, labelKey] of [["conditional", "conditions.conditional"], ["unknown", "conditions.unknown"]]) {
     const label = el("label", "cond-check");
     const input = Object.assign(document.createElement("input"), { type: "checkbox", checked: c[key] });
     input.addEventListener("change", () => { c[key] = input.checked; changed(); });
-    label.append(input, text);
+    label.append(input, t(labelKey));
     checks.append(label);
   }
   return structuredClone(c);

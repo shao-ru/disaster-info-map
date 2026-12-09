@@ -9,6 +9,7 @@
 import { CONFIG } from "./config.js";
 import { layerItem } from "./layer-ui.js";
 import { isInside } from "./geo.js";
+import { t, onLangChange } from "./i18n.js";
 
 const COLORS = { 病院: "#7b3fa0", 診療所: "#b48bd0", aed: "#e8590c" };
 
@@ -27,11 +28,12 @@ function swatch(color, label) {
   return row;
 }
 
-function sourceNote(m, extra = "") {
-  const p = el("p", "layer-note", extra);
+function sourceNote(m, prefixKey = "") {
+  const p = el("p", "layer-note");
+  const prefix = prefixKey ? t(prefixKey) : "";
   const a = el("a", null, m.source);
   Object.assign(a, { href: m.url, target: "_blank", rel: "noopener" });
-  p.append("出典：", a, m.date ? `（${m.date} 時点）` : "");
+  p.append(prefix, t("medical.sourcePrefix"), a, m.date ? t("medical.sourceDate", { date: m.date }) : "");
   return p;
 }
 
@@ -40,11 +42,11 @@ function popupBody(rows, title, kind) {
   const div = el("div", "med-popup");
   if (kind) div.append(el("span", "med-kind", kind));
   div.append(el("h3", null, title));
-  for (const [label, value] of rows) {
+  for (const [labelKey, value] of rows) {
     if (!value) continue;
     const p = el("p");
-    p.append(el("span", "muted", `${label}：`));
-    if (label === "ホームページ") {
+    p.append(el("span", "muted", `${t(labelKey)}：`));
+    if (labelKey === "medical.labelUrl") {
       const a = el("a", null, value);
       Object.assign(a, { href: value, target: "_blank", rel: "noopener" });
       p.append(a);
@@ -92,18 +94,16 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
 
   // ---- 病院・診療所
   const h = meta.hospitals;
-  const hosp = layerItem(hospBox, "病院・診療所", false);
+  const hosp = layerItem(hospBox, t("medical.hospitalsTitle"), false);
   const clinicLabel = el("label", "layer-opt");
   const clinic = el("input");
   clinic.type = "checkbox";
-  const clinicText = document.createTextNode("診療所も表示");
+  const clinicText = document.createTextNode(t("medical.showClinics"));
   clinicLabel.append(clinic, clinicText);
   const hLegend = el("div", "flood-legend");
-  hLegend.append(swatch(COLORS["病院"], "病院（ベッド 20 床以上）"), swatch(COLORS["診療所"], "診療所"));
-  hosp.body.append(clinicLabel, hLegend,
-    el("p", "layer-note", "点を押すと、名前・住所・ベッド数・ホームページが見られます。" +
-      "災害拠点病院などの区別は、まだ入っていません。診療日・時間は医療機関に確かめてください。"),
-    sourceNote(h));
+  const hNote = el("p", "layer-note");
+  const hSource = el("p", "layer-note");
+  hosp.body.append(clinicLabel, hLegend, hNote, hSource);
 
   const hospFilter = () => (clinic.checked ? null : ["==", ["get", "kind"], "病院"]);
   async function showHospitals() {
@@ -123,8 +123,11 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
         }, beforeId);
         map.on("click", "hospitals", (e) => {
           const p = e.features[0].properties;
-          popup(e, popupBody([["住所", p.addr], ["ベッド数", p.beds ? `${p.beds} 床` : ""], ["ホームページ", p.url]],
-            p.name, p.kind));
+          popup(e, popupBody([
+            ["medical.labelAddr", p.addr],
+            ["medical.labelBeds", p.beds ? t("medical.bedsValue", { beds: p.beds }) : ""],
+            ["medical.labelUrl", p.url],
+          ], p.name, t(`medical.kind.${p.kind}`)));
         });
         pointer("hospitals");
       });
@@ -142,18 +145,17 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
 
   // ---- AED
   const a = meta.aed;
-  const aed = layerItem(aedBox, "AED", false);
+  const aed = layerItem(aedBox, t("medical.aedTitle"), false);
   const aLegend = el("div", "flood-legend");
-  aLegend.append(swatch(COLORS.aed, "AED の設置場所"));
-  aed.body.append(aLegend,
-    el("p", "layer-note", "設置者が任意で届け出たもので、実際とは違う場合があります。使える日・時間は点を押すと見られます。"),
-    sourceNote(a));
+  const aNote = el("p", "layer-note");
+  const aSource = el("p", "layer-note");
+  aed.body.append(aLegend, aNote, aSource);
+  let aKashiwaNote = null;
+  let aKashiwaSource = null;
   if (a.kashiwa) {
-    aed.body.append(
-      el("p", "layer-note", "柏市の AED は、市の一覧（施設名だけで、住所や位置が無い）を、位置の分かる市や国の公開データと"
-        + "施設名で結びつけて載せています。位置がずれていたり、載っていない AED があったりする場合があります"
-        + `（市の一覧 ${a.kashiwa.total} 施設のうち ${a.kashiwa.count} 施設。名前で結びつけられなかった施設は載せていません）。`),
-      sourceNote(a.kashiwa, "柏市分の"));
+    aKashiwaNote = el("p", "layer-note");
+    aKashiwaSource = el("p", "layer-note");
+    aed.body.append(aKashiwaNote, aKashiwaSource);
   }
   aed.check.addEventListener("change", async () => {
     const on = aed.check.checked;
@@ -170,8 +172,14 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
         }, beforeId);
         map.on("click", "aed", (e) => {
           const p = e.features[0].properties;
-          popup(e, popupBody([["設置場所", p.place], ["住所", p.addr], ["使える日", p.days], ["使える時間", p.hours],
-            ["パッド", p.pad], ["位置", p.loc && `${p.loc}（ずれていることがあります）`]], p.name, "AED"));
+          popup(e, popupBody([
+            ["medical.labelPlace", p.place],
+            ["medical.labelAddr", p.addr],
+            ["medical.labelDays", p.days],
+            ["medical.labelHours", p.hours],
+            ["medical.labelPad", p.pad],
+            ["medical.labelLoc", p.loc && t("medical.locApprox", { loc: p.loc })],
+          ], p.name, t("medical.kind.AED")));
         });
         pointer("aed");
       });
@@ -184,11 +192,34 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
     if (all.hospitals) {
       const f = inArea(all.hospitals);
       const n = (k) => f.filter((x) => x.properties.kind === k).length;
-      hosp.name.textContent = `病院・診療所（範囲内 病院 ${n("病院")}）`;
-      clinicText.textContent = `診療所も表示（範囲内 ${n("診療所")} か所）`;
+      hosp.name.textContent = t("medical.hospitalsCount", { count: n("病院") });
+      clinicText.textContent = t("medical.showClinicsCount", { count: n("診療所") });
+    } else {
+      hosp.name.textContent = t("medical.hospitalsTitle");
+      clinicText.textContent = t("medical.showClinics");
     }
-    if (all.aed) aed.name.textContent = `AED（範囲内 ${inArea(all.aed).length} か所）`;
+    if (all.aed) aed.name.textContent = t("medical.aedCount", { count: inArea(all.aed).length });
+    else aed.name.textContent = t("medical.aedTitle");
   }
+
+  function renderText() {
+    hLegend.replaceChildren(swatch(COLORS["病院"], t("medical.legendHospital")), swatch(COLORS["診療所"], t("medical.legendClinic")));
+    hNote.textContent = t("medical.hospitalsNote");
+    hSource.replaceChildren(...sourceNote(h).childNodes);
+
+    aLegend.replaceChildren(swatch(COLORS.aed, t("medical.aedLegend")));
+    aNote.textContent = t("medical.aedNote");
+    aSource.replaceChildren(...sourceNote(a).childNodes);
+    if (a.kashiwa) {
+      aKashiwaNote.textContent = t("medical.aedKashiwaNote", { total: a.kashiwa.total, count: a.kashiwa.count });
+      aKashiwaSource.replaceChildren(...sourceNote(a.kashiwa, "medical.aedKashiwaPrefix").childNodes);
+    }
+    counts();
+    hosp.updateAria();
+    aed.updateAria();
+  }
+  renderText();
+  onLangChange(renderText);
 
   return {
     // 検索範囲が変わったとき（main.js の showResult から呼ぶ）
