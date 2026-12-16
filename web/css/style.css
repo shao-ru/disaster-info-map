@@ -437,3 +437,45 @@ body {
   .disaster { position: absolute; top: 0; left: 0; right: 0; z-index: 900; max-height: 45vh; box-shadow: 0 4px 16px rgba(0, 0, 0, .14); }
   .disaster-open { right: 54px; }
 }
+.disaster-open.has-alert {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #b91c1c;
+  font-weight: bold;
+}
+
+.dz-filters summary {
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 13px;
+  padding: 4px 0;
+}
+/* 災害情報：閉じたときの小さなバッジボタン */
+.disaster-open {
+  position: fixed;
+  top: 60px;
+  right: 54px;
+  z-index: 900;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 13px;
+  font-weight: bold;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+}
+
+.disaster-open.has-alert {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #b91c1c;
+}
+
+.dz-filters summary {
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 13px;
+  padding: 4px 0;
+}
