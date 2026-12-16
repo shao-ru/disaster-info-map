@@ -95,22 +95,22 @@
     </section>
 
     <!-- 災害情報（地域を選んで「表示」すると開く。中身は js/disaster.js が作る） -->
-    <section id="disaster" class="disaster" aria-label="災害情報" hidden>
+    <section id="disaster" class="disaster" data-i18n-aria-label="disaster.aria" aria-label="災害情報" hidden>
       <div class="dz-top">
         <div class="panel-head">
-          <h2>災害情報 <span id="disaster-count" class="muted"></span></h2>
-          <button id="disaster-close" class="dialog-close" type="button" aria-label="災害情報を閉じる">✕</button>
+          <h2><span data-i18n="disaster.title">災害情報</span> <span id="disaster-count" class="muted"></span></h2>
+          <button id="disaster-close" class="dialog-close" type="button" data-i18n-aria-label="disaster.closeAria" aria-label="災害情報を閉じる">✕</button>
         </div>
         <p id="disaster-area" class="muted sub"></p>
         <div class="dz-filters">
-          <label>期間 <select id="dz-period"></select></label>
-          <div id="dz-levels" class="chips" role="group" aria-label="種類"></div>
-          <label class="dz-check"><input type="checkbox" id="dz-changes" checked> 発表・解除があった時刻だけ（継続中だけの時刻は出さない）</label>
+          <label><span data-i18n="disaster.periodLabel">期間</span> <select id="dz-period"></select></label>
+          <div id="dz-levels" class="chips" role="group" data-i18n-aria-label="disaster.levelsAria" aria-label="種類"></div>
+          <label class="dz-check"><input type="checkbox" id="dz-changes" checked> <span data-i18n="disaster.changesOnly">発表・解除があった時刻だけ（継続中だけの時刻は出さない）</span></label>
         </div>
       </div>
       <div id="disaster-list" class="dz-list"></div>
     </section>
-    <button id="disaster-open" class="disaster-open" type="button" hidden>災害情報 ◀</button>
+    <button id="disaster-open" class="disaster-open" type="button" data-i18n="disaster.openButton" hidden>災害情報 ◀</button>
   </main>
 
   <!-- 「参加者」ボタンで開く（中身は CONTRIBUTORS.md） -->

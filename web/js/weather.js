@@ -15,6 +15,7 @@
 import { CONFIG } from "./config.js";
 import { loadForecasts, current, forecastBlock } from "./forecast.js";
 import { layerItem } from "./layer-ui.js";
+import { t, onLangChange } from "./i18n.js";
 
 const JMA = CONFIG.weather.jmaUrl;
 
@@ -98,23 +99,69 @@ export async function setupWeather(map, box, dialog) {
     return;
   }
 
-  const state = { visible: CONFIG.weather.visible, timer: null, latest: null, values: {}, markers: [], forecasts: {} };
+  const state = {
+    visible: CONFIG.weather.visible,
+    timer: null,
+    latest: null,
+    values: {},
+    markers: [],
+    forecasts: {},
+    statusInfo: { kind: "idle" },
+  };
 
   // ---- 欄
-  const { check, body } = layerItem(box, `気象観測所（${stations.features.length} 地点）`, state.visible);
+  const stationCount = stations.features.length;
+  const { check, name: layerName, body, updateAria } = layerItem(
+    box,
+    t("weather.title", { count: stationCount }),
+    state.visible,
+  );
   const status = el("p", "wx-status");
   status.setAttribute("role", "status");
-  const reload = el("button", "wx-reload", "今すぐ更新");
+  const reload = el("button", "wx-reload", t("weather.reload"));
   reload.type = "button";
   const legend = el("div", "wx-legend");
-  legend.append(el("span", "muted", "1 時間の雨（mm）"));
+  const legendLabel = el("span", "muted", t("weather.legendLabel"));
+  legend.append(legendLabel);
   for (const [min, bg, fg] of [...RAIN_COLORS].reverse()) {
     const s = el("span", "wx-chip", min < 1 ? "0.5" : String(min));
     Object.assign(s.style, { background: bg, color: fg });
     legend.append(s);
   }
-  body.append(status, reload, legend,
-    el("p", "layer-note", "札を押すと、直近 24 時間と過去の記録のグラフが見られます。出典：気象庁"));
+  const noteEl = el("p", "layer-note", t("weather.note"));
+  body.append(status, reload, legend, noteEl);
+
+  function renderStatus() {
+    const info = state.statusInfo;
+    if (info.kind === "loading") {
+      status.className = "wx-status";
+      status.textContent = t("weather.loading");
+    } else if (info.kind === "observed") {
+      const p = jst(info.time);
+      const old = Date.now() - info.time.getTime() > 40 * 60e3;
+      status.className = "wx-status" + (old ? " wx-status-warn" : "");
+      status.textContent = t("weather.observed", {
+        time: `${p.mo}/${p.d} ${hhmm(p)}`,
+        old,
+        mins: CONFIG.weather.refreshMinutes,
+      });
+    } else if (info.kind === "error") {
+      status.className = "wx-status wx-status-warn";
+      status.textContent = t("weather.loadError", {
+        now: hhmm(info.now),
+        latest: info.latest ? hhmm(jst(info.latest)) : "",
+      });
+    }
+  }
+
+  onLangChange(() => {
+    layerName.textContent = t("weather.title", { count: stationCount });
+    reload.textContent = t("weather.reload");
+    legendLabel.textContent = t("weather.legendLabel");
+    noteEl.textContent = t("weather.note");
+    renderStatus();
+    updateAria();
+  });
 
   // ---- 地図の札（観測所の数は少ないので、HTML のマーカーで出す）
   for (const f of stations.features) {
@@ -170,30 +217,24 @@ export async function setupWeather(map, box, dialog) {
 
   async function refresh() {
     refreshForecast();
-    status.className = "wx-status";
-    status.textContent = "気象庁のデータを読み込み中…";
+    state.statusInfo = { kind: "loading" };
+    renderStatus();
     try {
-      const t = await latestTime();
-      const data = await getJson(`${JMA}/data/map/${stamp(jst(t))}.json`);
-      state.latest = t;
+      const latest = await latestTime();
+      const data = await getJson(`${JMA}/data/map/${stamp(jst(latest))}.json`);
+      state.latest = latest;
       state.values = {};
       for (const { props } of state.markers) {
         const r = data[props.code];
         if (r) state.values[props.code] = { rain1h: val(r.precipitation1h), temp: val(r.temp) };
       }
       paint();
-      const p = jst(t);
-      const old = Date.now() - t.getTime() > 40 * 60e3;
-      status.className = "wx-status" + (old ? " wx-status-warn" : "");
-      status.textContent = `観測時刻 ${p.mo}/${p.d} ${hhmm(p)}` +
-        (old ? "（データが古い可能性があります）" : `（${CONFIG.weather.refreshMinutes} 分ごとに自動更新）`);
+      state.statusInfo = { kind: "observed", time: latest };
+      renderStatus();
     } catch {
       // 読めなかったとき：前の値は残し、注意を出す。次の自動更新でもう一度試す
-      const now = jst(new Date());
-      status.className = "wx-status wx-status-warn";
-      status.textContent = `⚠ 気象庁のリアルタイムのデータを読み込めませんでした（${hhmm(now)}）。` +
-        (state.latest ? `表示は ${hhmm(jst(state.latest))} の値です。` : "") +
-        "自動で再試行します。過去の記録は見られます。";
+      state.statusInfo = { kind: "error", now: jst(new Date()), latest: state.latest };
+      renderStatus();
       paint();
     }
   }

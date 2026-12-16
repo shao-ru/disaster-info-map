@@ -6,7 +6,7 @@
 
 import { CONFIG } from "./config.js";
 import { layerItem } from "./layer-ui.js";
-import { t, translateFloodLegend, onLangChange } from "./i18n.js";
+import { t, onLangChange } from "./i18n.js";
 
 function el(tag, className, text) {
   const e = document.createElement(tag);
@@ -55,7 +55,7 @@ export async function setupFlood(map, box, beforeId) {
     minzoom: meta.minzoom,
     maxzoom: meta.maxzoom,          // これより拡大すると、最大ズームのタイルを拡大して使う
     bounds: meta.bounds,            // この範囲の外のタイルは読みにいかない
-    attribution: "洪水浸水想定：国土数値情報（国土交通省）",
+    attribution: `<span data-i18n="flood.attribution">${t("flood.attribution")}</span>`,
   });
   map.addLayer({
     id: "flood", type: "raster", source: "flood",
@@ -75,7 +75,7 @@ export async function setupFlood(map, box, beforeId) {
   opacity.append(opacityLabel, range);
 
   const legend = el("div", "flood-legend");
-  const area = meta.cities.map((c) => c.replace(/^(.+?[都道府県])/, "")).join("・");
+  const cityNames = meta.cities.map((c) => c.replace(/^(.+?[都道府県])/, ""));
   const note = el("p", "layer-note");
   const renderText = () => {
     name.textContent = t("flood.title", { scale: scaleText() });
@@ -84,10 +84,13 @@ export async function setupFlood(map, box, beforeId) {
       const row = el("span");
       const sw = el("i", "swatch");
       sw.style.background = item.color;
-      row.append(sw, translateFloodLegend(item.label));
+      row.append(sw, t("flood.legend", item));
       return row;
     }));
-    note.textContent = t("flood.note", { area, source: meta.source });
+    note.textContent = t("flood.note", {
+      area: cityNames.join(t("listSep")),
+      source: t("sourceName", { name: meta.source }),
+    });
     updateAria();
   };
   renderText();

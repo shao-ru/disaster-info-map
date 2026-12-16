@@ -52,7 +52,7 @@ function originLabelText(meta = state.originMeta) {
   if (meta.kind === "manual") return t("origin.manual");
   if (meta.kind === "city") return t("origin.cityCenter", { name: meta.name });
   if (meta.kind === "place") return meta.label;
-  return CONFIG.defaultOrigin.label;
+  return t("origin.default");
 }
 
 function searchTitleText(info = state.lastSearch) {
@@ -72,7 +72,7 @@ const map = new maplibregl.Map({
         tiles: [CONFIG.basemap.url],
         tileSize: 256,
         maxzoom: 18,
-        attribution: CONFIG.basemap.attribution,
+        attribution: `<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" data-i18n="basemap.attribution">${t("basemap.attribution")}</a>`,
       },
     },
     layers: [{ id: "basemap", type: "raster", source: "basemap" }],

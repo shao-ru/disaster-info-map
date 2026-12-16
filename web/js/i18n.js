@@ -18,7 +18,15 @@ function detectInitialLang() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved && DICTS[saved]) return saved;
   } catch { /* ignore */ }
-  return navigator.language?.toLowerCase().startsWith("en") ? "en" : "ja";
+  const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const raw of langs) {
+    if (!raw) continue;
+    const lower = raw.toLowerCase();
+    if (DICTS[lower]) return lower;
+    const base = lower.split("-")[0];
+    if (DICTS[base]) return base;
+  }
+  return "ja";
 }
 
 let currentLang = detectInitialLang();
@@ -49,16 +57,6 @@ export function t(key, vars = {}) {
   if (typeof val === "function") return val(vars);
   if (typeof val === "string") return val;
   return key;
-}
-
-// 洪水の凡例ラベル（meta.json 内の日本語表記を英語に整える）
-export function translateFloodLegend(label) {
-  if (currentLang === "ja") return label;
-  return label
-    .replace(/\s*未満$/, " or less")
-    .replace(/^0\.5 m or less$/, "< 0.5 m")
-    .replace(/\s*以上$/, "+")
-    .replace("〜", "–");
 }
 
 // HTML 上の data-i18n* 属性を一括で書き換える

@@ -1,6 +1,31 @@
 // en.js - English message dictionary
 
+const SOURCE_NAMES = {
+  "国土数値情報「洪水浸水想定区域（1次メッシュ単位）」（国土交通省）を加工して作成":
+    "MLIT Digital National Land Information (Flood Inundation Area, 1st-order mesh)",
+  "厚生労働省「医療情報ネットのオープンデータ」（施設票）を加工して作成":
+    "MHLW Medical Information Net Open Data (Facilities)",
+  "「AED設置施設」（埼玉県GIS オープンデータカタログ）を加工して作成":
+    "AED Locations (Saitama Pref. GIS Open Data Catalog)",
+  "柏市オープンデータ「AED設置場所」を加工して作成":
+    "Kashiwa City Open Data (AED Locations)",
+};
+
+const FLOOD_LEGEND = {
+  1: "< 0.5 m",
+  2: "0.5–3 m",
+  3: "3–5 m",
+  4: "5–10 m",
+  5: "10–20 m",
+  6: "20 m+",
+};
+
 export default {
+  // Locale & common formatting
+  "locale": "en-US",
+  "listSep": ", ",
+  "sourceName": ({ name }) => SOURCE_NAMES[name] ?? name,
+
   // Page, header, banners
   "page.title": "Shelter Map (Prototype)",
   "header.title": "Shelter Map",
@@ -39,6 +64,8 @@ export default {
   "origin.current": "Current location",
   "origin.manual": "Selected point",
   "origin.cityCenter": ({ name }) => `Center of ${name}`,
+  "origin.default": "Kashiwa Station",
+  "basemap.attribution": "GSI Tiles",
 
   "conditions.summary": "Filters (matching shelters turn green)",
   "conditions.aria": "Filters",
@@ -136,9 +163,23 @@ export default {
   "flood.title": ({ scale }) => `Flood Inundation Depth (${scale})`,
   "flood.scale.max": "Max Assumed Scale",
   "flood.opacity": "Opacity",
+  "flood.legend": ({ rank, label }) => FLOOD_LEGEND[rank] ?? label,
   "flood.note": ({ area, source }) =>
     `Coverage: ${area} and surroundings. Estimated depth if rivers overflow (excludes inland flooding and storm surge). Source: ${source}`,
   "flood.attribution": "Flood inundation: MLIT Digital National Land Information",
+
+  // Weather stations (left panel: weather.js)
+  "weather.title": ({ count }) => `Weather Stations (${count})`,
+  "weather.reload": "Refresh now",
+  "weather.legendLabel": "1-hour rain (mm)",
+  "weather.note": "Click a marker on the map to view charts of the last 24 hours and past records. Source: JMA",
+  "weather.loading": "Loading JMA data…",
+  "weather.observed": ({ time, old, mins }) =>
+    `Observed ${time}` + (old ? " (data may be outdated)" : ` (auto-updates every ${mins} min)`),
+  "weather.loadError": ({ now, latest }) =>
+    `⚠ Could not load JMA real-time data (${now}).` +
+    (latest ? ` Showing values from ${latest}.` : "") +
+    " Retrying automatically. Past records are still available.",
 
   // Medical & AED layers (medical.js)
   "medical.hospitalsTitle": "Hospitals & Clinics",
@@ -167,10 +208,37 @@ export default {
   "medical.labelHours": "Hours",
   "medical.labelPad": "Pads",
   "medical.labelLoc": "Position",
+  "medical.labelRow": ({ label }) => `${label}: `,
   "medical.locApprox": ({ loc }) => `${loc} (may be approximate)`,
   "medical.kind.病院": "Hospital",
   "medical.kind.診療所": "Clinic",
   "medical.kind.AED": "AED",
+
+  // Disaster panel (disaster.js; dynamic warning content stays in original Japanese)
+  "disaster.aria": "Disaster information",
+  "disaster.title": "Disaster Info",
+  "disaster.closeAria": "Close disaster information",
+  "disaster.openButton": "Disaster Info ◀",
+  "disaster.periodLabel": "Period",
+  "disaster.levelsAria": "Types",
+  "disaster.changesOnly": "Only times with new or lifted advisories (hide continuing-only updates)",
+  "disaster.period.1d": "Last 24 hours",
+  "disaster.period.7d": "Last 7 days",
+  "disaster.period.30d": "Last 30 days",
+  "disaster.period.all": "All",
+  "disaster.level.special": "Special Warning",
+  "disaster.level.warning": "Warning",
+  "disaster.level.advisory": "Advisory",
+  "disaster.areaUnknown": ({ label }) => `${label} (municipality unknown)`,
+  "disaster.areaWithTarget": ({ city, target }) => `${city} (${target})`,
+  "disaster.loadError": ({ msg }) => `Could not load disaster information (${msg}).`,
+  "disaster.notCovered": ({ covered, notCovered }) =>
+    `Weather warning/advisory records are only available for ${covered} (${notCovered} is not covered).`,
+  "disaster.count": ({ count }) => `${count} ${count === 1 ? "item" : "items"}`,
+  "disaster.empty": ({ levels }) => `No ${levels} records in this period.`,
+  "disaster.noLevelSelected": "Select at least one type (Special Warning, Warning, or Advisory).",
+  "disaster.source": ({ since }) => `Records since ${since} (JMA Disaster Prevention XML, updated daily). Source: JMA`,
+  "disaster.jmaHeadline": ({ kind, text }) => `JMA headline${kind ? ` (${kind})` : ""}: ${text}`,
 
   // Contributors & photo dialogs
   "dialog.closeAria": "Close",
@@ -189,6 +257,8 @@ export default {
   "photo.privacy": "Photos are automatically resized and stripped of location metadata before saving. Please verify no faces or license plates are visible.",
   "photo.save": "Save",
   "photo.defaultAlt": "Shelter photo",
+  "photo.metaSep": " · ",
+  "photo.targetTitle": ({ name, id }) => `${name} (${id})`,
   "photo.shrinkFailed": "Could not resize the photo.",
   "photo.loading": "Loading photo…",
   "photo.readFailed": "Could not load this photo. Please convert it to JPEG or PNG (on iPhone, export HEIC as JPEG from Photos).",
