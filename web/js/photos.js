@@ -45,7 +45,7 @@ export async function renderPhotos(container, id) {
     a.href = CONFIG.photosDir + p.file;
     a.target = "_blank";
     a.rel = "noopener";
-    a.title = [p.taken, p.by, p.note].filter(Boolean).join("　");
+    a.title = [p.taken, p.by, p.note].filter(Boolean).join(t("photo.metaSep"));
     const img = document.createElement("img");
     img.src = CONFIG.photosDir + p.file;
     img.alt = p.note || t("photo.defaultAlt");
@@ -245,7 +245,7 @@ export function setupPhotoDialog(dialog) {
     blob = null;
     far = false;
     form.reset();
-    $("#photo-target").textContent = `${feature.properties.name}（${feature.properties.id}）`;
+    $("#photo-target").textContent = t("photo.targetTitle", { name: feature.properties.name, id: feature.properties.id });
     $("#photo-taken").value = today();
     $("#photo-by").value = remembered("photoBy");
     $("#photo-preview").hidden = true;

@@ -7,19 +7,37 @@
 
 import { CONFIG } from "./config.js";
 import { loadJSON } from "./data.js";
+import { t, onLangChange } from "./i18n.js";
 
 const $ = (id) => document.getElementById(id);
-const PERIODS = [[1, "直近 24 時間"], [7, "直近 7 日"], [30, "直近 30 日"], [0, "すべて"]];
+const PERIODS = [[1, "disaster.period.1d"], [7, "disaster.period.7d"], [30, "disaster.period.30d"], [0, "disaster.period.all"]];
 // 種類：名前で 3 つに分ける（特別警報 ＞ 警報 ＞ 注意報）
-const LEVELS = [["special", "特別警報"], ["warning", "警報"], ["advisory", "注意報"]];
+const LEVELS = ["special", "warning", "advisory"];
 const levelOf = (name) => (name.includes("特別警報") ? "special" : name.includes("警報") ? "warning" : "advisory");
 
 const state = {
   cities: [],      // 対象の市区町村（1 つ、見つからなければ空）[{ code, jma, name, fullName, pref }]
   records: null,   // 読み込んだ電文の記録（すべての月）
   meta: null,
+  view: { status: "idle", target: null, city: null, errorMsg: "" },
 };
 let panel, body, filters, mapRef;
+
+function fillPeriods() {
+  const keep = filters.period.value || "7";
+  filters.period.replaceChildren(...PERIODS.map(([days, key]) => new Option(t(key), days)));
+  filters.period.value = keep;
+}
+
+function renderArea() {
+  const { target, city } = state.view;
+  if (!target) return;
+  $("disaster-area").textContent = !city
+    ? t("disaster.areaUnknown", { label: target.label })
+    : target.region || target.label === city.fullName
+      ? city.fullName
+      : t("disaster.areaWithTarget", { city: city.fullName, target: target.label });
+}
 
 // main.js から 1 回だけ呼ぶ
 export function setupDisaster(map) {
@@ -31,28 +49,40 @@ export function setupDisaster(map) {
     levels: $("dz-levels"),
     changes: $("dz-changes"),
   };
-  for (const [days, label] of PERIODS) filters.period.append(new Option(label, days));
-  filters.period.value = "7";
+  fillPeriods();
   // 種類はチェックボックス。注意報は件数が多いので、最初は外しておく
-  for (const [key, label] of LEVELS) {
+  const levelTags = [];
+  for (const key of LEVELS) {
     // ☑ のあとに色の札（☑ は札の外に置く）
     const lab = document.createElement("label");
     lab.className = "dz-level";
     const cb = document.createElement("input");
     cb.type = "checkbox";
     cb.dataset.level = key;
-    cb.dataset.label = label;
     cb.checked = key !== "advisory";
     cb.addEventListener("change", render);
     const tag = document.createElement("span");
     tag.className = `chip chip-${key}`;
-    tag.textContent = label;
+    tag.textContent = t(`disaster.level.${key}`);
+    levelTags.push([key, tag]);
     lab.append(cb, tag);
     filters.levels.append(lab);
   }
   for (const el of [filters.period, filters.changes]) el.addEventListener("change", render);
   $("disaster-close").addEventListener("click", () => toggle(false));
   $("disaster-open").addEventListener("click", () => toggle(true));
+  onLangChange(() => {
+    fillPeriods();
+    for (const [key, tag] of levelTags) tag.textContent = t(`disaster.level.${key}`);
+    if (state.view.status === "loading") {
+      body.replaceChildren(Object.assign(document.createElement("p"), { className: "muted", textContent: t("status.loading") }));
+    } else if (state.view.status === "error") {
+      body.replaceChildren(note(t("disaster.loadError", { msg: state.view.errorMsg })));
+    } else if (state.view.status === "ready") {
+      renderArea();
+      render();
+    }
+  });
 }
 
 function toggle(open) {
@@ -67,16 +97,18 @@ function toggle(open) {
 export async function showDisaster(target, regions) {
   toggle(true);
   $("disaster-area").textContent = "";
-  body.innerHTML = '<p class="muted">読み込み中…</p>';
+  $("disaster-count").textContent = "";
+  state.view = { status: "loading", target, city: null, errorMsg: "" };
+  body.replaceChildren(Object.assign(document.createElement("p"), { className: "muted", textContent: t("status.loading") }));
   try {
     await loadRecords();   // 先に meta.json を読む（気象庁の市町村コードを決めるのに使う）
     const city = target.region ?? (await cityAt(target.point, regions));
     state.cities = city ? [{ ...city, jma: jmaCode(city.code) }] : [];
-    $("disaster-area").textContent = !city ? `${target.label}（市区町村が分かりません）`
-      : target.region || target.label === city.fullName ? city.fullName : `${city.fullName}（${target.label}）`;
+    state.view = { status: "ready", target, city, errorMsg: "" };
+    renderArea();
   } catch (err) {
-    body.innerHTML = "";
-    body.append(note(`災害情報を読み込めませんでした（${err.message}）。`));
+    state.view = { status: "error", target, city: null, errorMsg: err.message };
+    body.replaceChildren(note(t("disaster.loadError", { msg: err.message })));
     return;
   }
   render();
@@ -107,7 +139,7 @@ async function loadRecords() {
   state.meta = await loadJSON(CONFIG.warnings.metaUrl);
   const texts = await Promise.all(state.meta.months.map(async (m) => {
     const res = await fetch(`${CONFIG.warnings.dir}${m}.jsonl`);
-    if (!res.ok) throw new Error(`${m}.jsonl（${res.status}）`);
+    if (!res.ok) throw new Error(t("error.loadJson", { url: `${m}.jsonl`, status: res.status }));
     return res.text();
   }));
   state.records = pickRecords(texts.flatMap((t) => t.split("\n").filter(Boolean).map((line) => JSON.parse(line))));
@@ -144,7 +176,10 @@ function render() {
   const covered = new Set(Object.values(state.meta.offices));
   const notCovered = [...prefs].filter((p) => !covered.has(p));
   if (notCovered.length) {
-    body.append(note(`気象警報・注意報の記録があるのは ${[...covered].join("・")} だけです（${notCovered.join("・")} は対象外）。`));
+    body.append(note(t("disaster.notCovered", {
+      covered: [...covered].join(t("listSep")),
+      notCovered: notCovered.join(t("listSep")),
+    })));
   }
 
   const days = Number(filters.period.value);
@@ -179,23 +214,23 @@ function render() {
   const list = [...groups.values()]
     .filter((g) => !onlyChanges || g.changed)
     .sort((a, b) => (a.time < b.time ? 1 : -1));
-  $("disaster-count").textContent = `${list.length} 件`;
+  $("disaster-count").textContent = t("disaster.count", { count: list.length });
   if (!list.length) {
     // 例：「この期間に、特別警報・警報の情報はありません。」
     body.append(note(checked.length
-      ? `この期間に、${checked.map((b) => b.dataset.label).join("・")}の情報はありません。`
-      : "種類（特別警報・警報・注意報）を 1 つ以上選んでください。"));
+      ? t("disaster.empty", { levels: checked.map((b) => t(`disaster.level.${b.dataset.level}`)).join(t("listSep")) })
+      : t("disaster.noLevelSelected")));
   }
   for (const g of list) body.append(card(g));
   const first = state.meta.months[0];
-  body.append(note(`記録：${first} から（気象庁防災情報 XML、毎日自動で追加）。出典：気象庁`));
+  body.append(note(t("disaster.source", { since: first })));
 }
 
 function card(g) {
   const li = document.createElement("article");
   li.className = "dz-card";
-  const t = new Date(g.time);
-  const when = t.toLocaleString("ja-JP", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const dt = new Date(g.time);
+  const when = dt.toLocaleString(t("locale"), { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
   const head = document.createElement("div");
   head.className = "dz-head";
   head.innerHTML = `<time datetime="${g.time}">${when}</time><span class="muted">${g.office}</span>`;
@@ -231,7 +266,7 @@ function card(g) {
   for (const [kind, text] of g.headlines) {
     const p = document.createElement("p");
     p.className = "dz-headline muted";
-    p.textContent = `気象庁の見出し${kind ? `（${kind}）` : ""}：${text}`;
+    p.textContent = t("disaster.jmaHeadline", { kind, text });
     li.append(p);
   }
   return li;

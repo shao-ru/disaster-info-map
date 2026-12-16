@@ -97,8 +97,9 @@ export function buildPopup(feature, km, originLabel, opts = {}) {
   // 収容人数（市などの公式の数字をそのまま）
   if (props.capacity) {
     const parts = [];
-    if (props.capacity.shelter) parts.push(t("popup.capacityShelter", { n: props.capacity.shelter.toLocaleString() }));
-    if (props.capacity.emergency) parts.push(t("popup.capacityEmergency", { n: props.capacity.emergency.toLocaleString() }));
+    const loc = t("locale");
+    if (props.capacity.shelter) parts.push(t("popup.capacityShelter", { n: props.capacity.shelter.toLocaleString(loc) }));
+    if (props.capacity.emergency) parts.push(t("popup.capacityEmergency", { n: props.capacity.emergency.toLocaleString(loc) }));
     if (parts.length) box.append(el("p", null, t("popup.capacityLabel", { parts })));
   }
 

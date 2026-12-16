@@ -1,6 +1,11 @@
 // ja.js - 日本語メッセージ辞書（既定言語）
 
 export default {
+  // ロケール・共通書式
+  "locale": "ja-JP",
+  "listSep": "・",
+  "sourceName": ({ name }) => name,
+
   // ページ・ヘッダー・バナー
   "page.title": "避難所マップ（試作版）",
   "header.title": "避難所マップ",
@@ -39,6 +44,8 @@ export default {
   "origin.current": "現在地",
   "origin.manual": "指定した地点",
   "origin.cityCenter": ({ name }) => `${name}の中心`,
+  "origin.default": "柏駅",
+  "basemap.attribution": "地理院タイル",
 
   "conditions.summary": "条件（合う避難所が緑になります）",
   "conditions.aria": "条件",
@@ -136,9 +143,23 @@ export default {
   "flood.title": ({ scale }) => `洪水の浸水深（${scale}）`,
   "flood.scale.max": "想定最大規模",
   "flood.opacity": "濃さ",
+  "flood.legend": ({ label }) => label,
   "flood.note": ({ area, source }) =>
     `表示範囲：${area}とその周辺。川が氾濫したときに想定される浸水の深さです（内水氾濫・高潮は含みません）。出典：${source}`,
   "flood.attribution": "洪水浸水想定：国土数値情報（国土交通省）",
+
+  // 気象観測所（左パネル：weather.js）
+  "weather.title": ({ count }) => `気象観測所（${count} 地点）`,
+  "weather.reload": "今すぐ更新",
+  "weather.legendLabel": "1 時間の雨（mm）",
+  "weather.note": "札を押すと、直近 24 時間と過去の記録のグラフが見られます。出典：気象庁",
+  "weather.loading": "気象庁のデータを読み込み中…",
+  "weather.observed": ({ time, old, mins }) =>
+    `観測時刻 ${time}` + (old ? "（データが古い可能性があります）" : `（${mins} 分ごとに自動更新）`),
+  "weather.loadError": ({ now, latest }) =>
+    `⚠ 気象庁のリアルタイムのデータを読み込めませんでした（${now}）。` +
+    (latest ? `表示は ${latest} の値です。` : "") +
+    "自動で再試行します。過去の記録は見られます。",
 
   // 病院・AED レイヤー（medical.js）
   "medical.hospitalsTitle": "病院・診療所",
@@ -167,10 +188,37 @@ export default {
   "medical.labelHours": "使える時間",
   "medical.labelPad": "パッド",
   "medical.labelLoc": "位置",
+  "medical.labelRow": ({ label }) => `${label}：`,
   "medical.locApprox": ({ loc }) => `${loc}（ずれていることがあります）`,
   "medical.kind.病院": "病院",
   "medical.kind.診療所": "診療所",
   "medical.kind.AED": "AED",
+
+  // 災害情報パネル（disaster.js。動的データの電文本文・種別名は日本語のまま）
+  "disaster.aria": "災害情報",
+  "disaster.title": "災害情報",
+  "disaster.closeAria": "災害情報を閉じる",
+  "disaster.openButton": "災害情報 ◀",
+  "disaster.periodLabel": "期間",
+  "disaster.levelsAria": "種類",
+  "disaster.changesOnly": "発表・解除があった時刻だけ（継続中だけの時刻は出さない）",
+  "disaster.period.1d": "直近 24 時間",
+  "disaster.period.7d": "直近 7 日",
+  "disaster.period.30d": "直近 30 日",
+  "disaster.period.all": "すべて",
+  "disaster.level.special": "特別警報",
+  "disaster.level.warning": "警報",
+  "disaster.level.advisory": "注意報",
+  "disaster.areaUnknown": ({ label }) => `${label}（市区町村が分かりません）`,
+  "disaster.areaWithTarget": ({ city, target }) => `${city}（${target}）`,
+  "disaster.loadError": ({ msg }) => `災害情報を読み込めませんでした（${msg}）。`,
+  "disaster.notCovered": ({ covered, notCovered }) =>
+    `気象警報・注意報の記録があるのは ${covered} だけです（${notCovered} は対象外）。`,
+  "disaster.count": ({ count }) => `${count} 件`,
+  "disaster.empty": ({ levels }) => `この期間に、${levels}の情報はありません。`,
+  "disaster.noLevelSelected": "種類（特別警報・警報・注意報）を 1 つ以上選んでください。",
+  "disaster.source": ({ since }) => `記録：${since} から（気象庁防災情報 XML、毎日自動で追加）。出典：気象庁`,
+  "disaster.jmaHeadline": ({ kind, text }) => `気象庁の見出し${kind ? `（${kind}）` : ""}：${text}`,
 
   // 参加者・写真ダイアログ
   "dialog.closeAria": "閉じる",
@@ -189,6 +237,8 @@ export default {
   "photo.privacy": "写真は自動で小さくし、撮影場所などの記録を消してから保存します。人の顔や車のナンバーが写っていないか確かめてください。",
   "photo.save": "保存",
   "photo.defaultAlt": "避難所の写真",
+  "photo.metaSep": "　",
+  "photo.targetTitle": ({ name, id }) => `${name}（${id}）`,
   "photo.shrinkFailed": "写真を小さくできませんでした",
   "photo.loading": "写真を読み込んでいます…",
   "photo.readFailed": "この写真は読み込めませんでした。JPEG か PNG にしてから選んでください（iPhone の HEIC は、写真アプリで JPEG に書き出せます）",

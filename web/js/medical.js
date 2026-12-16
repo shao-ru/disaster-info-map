@@ -31,7 +31,7 @@ function swatch(color, label) {
 function sourceNote(m, prefixKey = "") {
   const p = el("p", "layer-note");
   const prefix = prefixKey ? t(prefixKey) : "";
-  const a = el("a", null, m.source);
+  const a = el("a", null, t("sourceName", { name: m.source }));
   Object.assign(a, { href: m.url, target: "_blank", rel: "noopener" });
   p.append(prefix, t("medical.sourcePrefix"), a, m.date ? t("medical.sourceDate", { date: m.date }) : "");
   return p;
@@ -45,7 +45,7 @@ function popupBody(rows, title, kind) {
   for (const [labelKey, value] of rows) {
     if (!value) continue;
     const p = el("p");
-    p.append(el("span", "muted", `${t(labelKey)}：`));
+    p.append(el("span", "muted", t("medical.labelRow", { label: t(labelKey) })));
     if (labelKey === "medical.labelUrl") {
       const a = el("a", null, value);
       Object.assign(a, { href: value, target: "_blank", rel: "noopener" });
@@ -77,7 +77,7 @@ export async function setupMedical(map, hospBox, aedBox, beforeId) {
     if (loaded[id]) return loaded[id];
     loaded[id] = (async () => {
       const res = await fetch(url);
-      if (!res.ok) throw new Error(`${url}（${res.status}）`);
+      if (!res.ok) throw new Error(t("error.loadJson", { url, status: res.status }));
       all[id] = await res.json();
       map.addSource(id, { type: "geojson", data: collection(inArea(all[id])) });
       addLayers();
