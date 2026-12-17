@@ -244,6 +244,7 @@ body {
 .wx-msg { font-size: 13px; color: var(--muted); margin: 6px 0; min-height: 1.2em; }
 .wx-msg-ng { color: var(--warn-ink); background: var(--warn-bg); padding: 4px 8px; border-radius: 4px; }
 .wx-chart { position: relative; height: min(46vh, 320px); }
+<<<<<<< Updated upstream
 .wx-summary { font-size: 13px; margin: 6px 0 0; }
 .wx-icon { margin-right: 2px; font-weight: normal; }   /* 札の天気の絵（予報・いまの時間） */
 /* 観測所のダイアログ：今日・明日の 1 時間ごとの予報（js/forecast.js） */
@@ -436,4 +437,74 @@ body {
 @media (max-width: 799px) {
   .disaster { position: absolute; top: 0; left: 0; right: 0; z-index: 900; max-height: 45vh; box-shadow: 0 4px 16px rgba(0, 0, 0, .14); }
   .disaster-open { right: 54px; }
+}
+=======
+.wx-summary { font-size: 13px; margin: 6px 0 0; }
+>>>>>>> Stashed changes
+/* 避難所ポップアップのUI改善 */
+
+.maplibregl-popup:has(.popup) {
+  width: min(440px, calc(100vw - 32px));
+  max-width: min(440px, calc(100vw - 32px)) !important;
+}
+
+.maplibregl-popup-content:has(.popup) {
+  padding: 20px;
+  padding-right: 36px;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+.popup {
+  max-height: min(55vh, 460px);
+  overflow-y: auto;
+  line-height: 1.7;
+}
+
+.popup h3 {
+  font-size: 20px;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.popup p {
+  font-size: 16px;
+  margin: 8px 0;
+}
+
+.popup .badge {
+  font-size: 14px;
+  padding: 4px 8px;
+}
+
+.popup .mark {
+  font-size: 14px;
+  padding: 5px 8px;
+}
+
+.popup .marks {
+  gap: 6px;
+}
+
+.popup .marks-title,
+.popup .marks-legend,
+.popup .popup-extra dl {
+  font-size: 14px;
+}
+
+.popup .photos img {
+  width: 120px;
+  height: 90px;
+}
+
+.popup .add-photo {
+  font-size: 15px;
+  padding: 8px 12px;
+}
+
+.maplibregl-popup-content:has(.popup)
+.maplibregl-popup-close-button {
+  font-size: 24px;
+  width: 32px;
+  height: 32px;
 }
