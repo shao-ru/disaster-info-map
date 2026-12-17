@@ -95,7 +95,7 @@ function toggle(open) {
 //   target：{ region }（市区町村で探したとき）または { point: {lng, lat}, label }（現在地・地名で探したとき）
 //   regions：regions.json
 export async function showDisaster(target, regions) {
-  toggle(true);
+  
   $("disaster-area").textContent = "";
   $("disaster-count").textContent = "";
   state.view = { status: "loading", target, city: null, errorMsg: "" };
@@ -215,6 +215,9 @@ function render() {
     .filter((g) => !onlyChanges || g.changed)
     .sort((a, b) => (a.time < b.time ? 1 : -1));
   $("disaster-count").textContent = t("disaster.count", { count: list.length });
+  $("disaster-open").textContent = `災害情報 (${list.length}件) ◀`;
+  $("disaster-open").classList.toggle("has-alert", list.length > 0);
+  toggle(list.length > 0);
   if (!list.length) {
     // 例：「この期間に、特別警報・警報の情報はありません。」
     body.append(note(checked.length
