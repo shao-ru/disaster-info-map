@@ -90,6 +90,7 @@ export default {
   "status.cityNotFound": ({ pref, city }) => `「${pref}${city}」が見つかりませんでした`,
   "status.keywordEmpty": "地名・住所・施設名を入れてください（例：吉川駅、柏市柏 1 丁目）",
   "status.keywordNotFound": ({ q }) => `「${q}」は見つかりませんでした。別の言い方（駅名・町名など）で試してください。`,
+  "status.keywordCoarse": ({ q, place }) => `「${q}」は見つかりませんでした。${place}の中心（役所の付近）を表示しています。`,
   "error.loadJson": ({ url, status }) => `${url} を読み込めません（${status}）`,
 
   // 位置情報（locate.js）
