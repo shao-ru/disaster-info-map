@@ -91,11 +91,17 @@ function toggle(open) {
   setTimeout(() => mapRef.resize(), 50);
 }
 
+// 閉じたときのバッジの文字と色（alert：情報があるとき true → 赤）
+function setBadge(text, alert) {
+  $("disaster-open").textContent = text;
+  $("disaster-open").classList.toggle("has-alert", alert);
+}
+
 // 地域を選んで「表示」したときに main.js から呼ぶ
 //   target：{ region }（市区町村で探したとき）または { point: {lng, lat}, label }（現在地・地名で探したとき）
 //   regions：regions.json
 export async function showDisaster(target, regions) {
-  
+  setBadge(t("disaster.openButton"), false);   // 前の地域の件数を残さない
   $("disaster-area").textContent = "";
   $("disaster-count").textContent = "";
   state.view = { status: "loading", target, city: null, errorMsg: "" };
@@ -109,6 +115,7 @@ export async function showDisaster(target, regions) {
   } catch (err) {
     state.view = { status: "error", target, city: null, errorMsg: err.message };
     body.replaceChildren(note(t("disaster.loadError", { msg: err.message })));
+    toggle(true);   // 失敗したことに気づけるように、パネルを開く
     return;
   }
   render();
@@ -214,11 +221,17 @@ function render() {
   const list = [...groups.values()]
     .filter((g) => !onlyChanges || g.changed)
     .sort((a, b) => (a.time < b.time ? 1 : -1));
-  $("disaster-count").textContent = t("disaster.count", { count: list.length });
-  $("disaster-open").textContent = `災害情報 (${list.length}件) ◀`;
-  $("disaster-open").classList.toggle("has-alert", list.length > 0);
+  const noData = notCovered.length > 0 || !state.cities.length;   // 対象外の県、または市区町村が決まらない地点（海の上など）
+  if (noData) {
+    // 記録のない地域で「0 件」と出すと、警報が出ていないように見えるので、件数の代わりに「対象外」と出す
+    $("disaster-count").textContent = "";
+    setBadge(t("disaster.openNotCovered"), false);
+  } else {
+    $("disaster-count").textContent = t("disaster.count", { count: list.length });
+    setBadge(`災害情報 (${list.length}件) ◀`, list.length > 0);
+  }
   toggle(list.length > 0);
-  if (!list.length) {
+  if (!list.length && !noData) {
     // 例：「この期間に、特別警報・警報の情報はありません。」
     body.append(note(checked.length
       ? t("disaster.empty", { levels: checked.map((b) => t(`disaster.level.${b.dataset.level}`)).join(t("listSep")) })

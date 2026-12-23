@@ -28,7 +28,7 @@ import { setupFlood } from "./flood.js";
 import { setupWeather } from "./weather.js";
 import { setupMedical } from "./medical.js";
 import { setupDisaster, showDisaster } from "./disaster.js";
-import { setupLocation, searchPlaces } from "./locate.js";
+import { setupLocation, searchPlaces, searchShelters, prefCodesForName } from "./locate.js";
 import { t, applyI18n, setupLangSelect, onLangChange } from "./i18n.js";
 
 const state = {
@@ -298,13 +298,30 @@ async function runKeyword() {
     setStatus(t("status.keywordEmpty"), "warn");
     return;
   }
-  let places;
+  const { lng, lat } = map.getCenter();
+  const near = { lng, lat };
+  // まず避難所の名前で探す。同じ名前の施設があれば、それだけを使う
+  let found = { exact: [], partial: [] };
   try {
-    const c = map.getCenter();
-    places = await searchPlaces(q, state.regions, { lng: c.lng, lat: c.lat });   // locate.js
+    const codes = prefCodesForName(q, state.regions, $("pref").value, near);
+    found = searchShelters(q, await loadShelters(codes), near);                  // locate.js
   } catch (err) {
-    setStatus(err.message, "warn");
-    return;
+    console.warn(err);   // 避難所データが読めなくても、地名検索は続ける
+  }
+  let places = found.exact;
+  if (!places.length) {
+    try {
+      // 県・市区町村までしか合わなかった結果（coarse）は、ほかに候補があれば出さない
+      const all = [...found.partial, ...(await searchPlaces(q, state.regions, near))];
+      const fine = all.filter((p) => !p.coarse);
+      places = fine.length ? fine : all;
+    } catch (err) {
+      if (!found.partial.length) {
+        setStatus(err.message, "warn");
+        return;
+      }
+      places = found.partial;
+    }
   }
   if (!places.length) {
     setStatus(t("status.keywordNotFound", { q }), "warn");
@@ -331,7 +348,7 @@ async function runKeyword() {
 }
 
 // 選んだ地点に青いピンを立てて、その周辺（いま選んでいる半径）を表示する
-function showPlace(pl) {
+async function showPlace(pl) {
   $("kw-results").hidden = true;
   placeMarker ??= new maplibregl.Marker({ color: "#1f6fd1" });
   placeMarker.setLngLat([pl.lng, pl.lat]).addTo(map);
@@ -340,7 +357,9 @@ function showPlace(pl) {
   state.origin = { lng: pl.lng, lat: pl.lat, label: pl.title };
   state.target = { point: pl, label: pl.title };
   state.lastSearch = { kind: "radius", originMeta: { ...state.originMeta }, km };
-  return search(circleArea(pl, km), searchTitleText(), null);
+  await search(circleArea(pl, km), searchTitleText(), null);
+  // 名前が見つからず市区町村の中心を出したときは、そのことを知らせる
+  if (pl.coarse) setStatus(t("status.keywordCoarse", { q: chosen.q, place: pl.title }), "warn");
 }
 
 // ---------------------------------------------------------------- ④⑤ 避難所を探す

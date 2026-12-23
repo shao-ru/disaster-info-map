@@ -110,6 +110,7 @@ export default {
   "status.cityNotFound": ({ pref, city }) => `"${pref}${city}" was not found.`,
   "status.keywordEmpty": "Enter a place name, address, or facility in Japanese (e.g. 吉川駅, 柏市柏1丁目).",
   "status.keywordNotFound": ({ q }) => `"${q}" was not found. Try another term (station name, town name, etc.).`,
+  "status.keywordCoarse": ({ q, place }) => `"${q}" was not found. Showing the center of ${place} (near the city hall) instead.`,
   "error.loadJson": ({ url, status }) => `Failed to load ${url} (${status})`,
 
   // Location (locate.js)
@@ -219,6 +220,7 @@ export default {
   "disaster.title": "Disaster Info",
   "disaster.closeAria": "Close disaster information",
   "disaster.openButton": "Disaster Info ◀",
+  "disaster.openNotCovered": "Disaster Info (not covered) ◀",
   "disaster.periodLabel": "Period",
   "disaster.levelsAria": "Types",
   "disaster.changesOnly": "Only times with new or lifted advisories (hide continuing-only updates)",
