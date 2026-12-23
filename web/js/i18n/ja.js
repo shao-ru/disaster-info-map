@@ -200,6 +200,7 @@ export default {
   "disaster.title": "災害情報",
   "disaster.closeAria": "災害情報を閉じる",
   "disaster.openButton": "災害情報 ◀",
+  "disaster.openNotCovered": "災害情報（対象外）◀",
   "disaster.periodLabel": "期間",
   "disaster.levelsAria": "種類",
   "disaster.changesOnly": "発表・解除があった時刻だけ（継続中だけの時刻は出さない）",

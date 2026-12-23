@@ -220,6 +220,7 @@ export default {
   "disaster.title": "Disaster Info",
   "disaster.closeAria": "Close disaster information",
   "disaster.openButton": "Disaster Info ◀",
+  "disaster.openNotCovered": "Disaster Info (not covered) ◀",
   "disaster.periodLabel": "Period",
   "disaster.levelsAria": "Types",
   "disaster.changesOnly": "Only times with new or lifted advisories (hide continuing-only updates)",
